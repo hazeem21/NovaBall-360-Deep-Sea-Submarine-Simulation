@@ -6500,6 +6500,14 @@ PrefabInstance:
       propertyPath: m_BoundingSphereOverride.z
       value: 5.762e-42
       objectReference: {fileID: 0}
+    - target: {fileID: -8745403798415712841, guid: 79e14dab34fac58478431f36644ee0dc, type: 3}
+      propertyPath: m_IsActive
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: -7788546442554746811, guid: 79e14dab34fac58478431f36644ee0dc, type: 3}
+      propertyPath: 'm_Materials.Array.data[1]'
+      value: 
+      objectReference: {fileID: 8826741653023674991, guid: 79e14dab34fac58478431f36644ee0dc, type: 3}
     - target: {fileID: -7570478467664982158, guid: 79e14dab34fac58478431f36644ee0dc, type: 3}
       propertyPath: m_Range
       value: 80
@@ -13533,6 +13541,7 @@ MonoBehaviour:
   collisionLayers:
     serializedVersion: 2
     m_Bits: 4294967295
+  maxBoost: 1
 --- !u!114 &1914692876
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -13662,8 +13671,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::SonarDisplay
   displayMaterial: {fileID: 2100000, guid: 823067b780a072a4aa1de1cba976ea7a, type: 2}
   eyeName: Pilot_Eye_Position
-  panelOffset: {x: -0.4, y: -0.22, z: 0.62}
-  panelSize: 0.4
+  panelOffset: {x: 0.346, y: -0.697, z: 0.759}
+  panelSize: 0.21
   range: 150
   sweepPeriod: 4
   pingSpeed: 60
