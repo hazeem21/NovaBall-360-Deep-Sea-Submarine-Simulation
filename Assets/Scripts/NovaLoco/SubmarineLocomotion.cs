@@ -1,5 +1,6 @@
 using System.Reflection;
 using UnityEngine;
+using UnityEngine.InputSystem;
 
 [RequireComponent(typeof(Rotator))]
 public class SubmarineLocomotion : MonoBehaviour
@@ -33,6 +34,12 @@ public class SubmarineLocomotion : MonoBehaviour
     [SerializeField] LayerMask collisionLayers = ~0;       // Collide with everything by default
 
     private Rotator rotator;
+    private InputAction pitchAction;
+    private InputAction throttleAction;
+    private InputAction moveAction;   // hat on top: x = slide, y = forward/back
+    [Header("Throttle Boost")]
+    private InputAction rollAction;  // stick left/right -> roll ("Submarine/Roll")
+    [SerializeField] float maxBoost = 1.0f; // extra speed at full "+" (1 = double, 0.5 = +50%)
     private FieldInfo rollField;
     private FieldInfo pitchField;
     private FieldInfo yawField;
@@ -60,21 +67,60 @@ public class SubmarineLocomotion : MonoBehaviour
         rollField = typeof(Rotator).GetField("rollVelocity", flags);
         pitchField = typeof(Rotator).GetField("pitchVelocity", flags);
         yawField = typeof(Rotator).GetField("yawVelocity", flags);
+        pitchAction = InputSystem.actions.FindAction("Submarine/Pitch");
+        throttleAction = InputSystem.actions.FindAction("Submarine/Throttle");
+        if (pitchAction == null) Debug.LogWarning("Pitch action not found!");
+        // Find the "Move" action (name must match exactly)
+        moveAction = InputSystem.actions.FindAction("Submarine/Move");
+        // Warn in the Console instead of failing silently
+        if (moveAction == null) Debug.LogWarning("Move action not found!");
+        // Find the new actions by exact "Map/Action" name
+        rollAction = InputSystem.actions.FindAction("Submarine/Roll");
+        // Warn in the Console if a name doesn't match
+        if (rollAction == null) Debug.LogWarning("Roll action not found!");
     }
 
     void Update()
     {
         // --- 1. PILOT CONTROLS ---
-        float throttleInput = Input.GetAxisRaw("Vertical");     // W / S (Forward / Reverse)
-        float rudderInput = Input.GetAxisRaw("Horizontal");     // A / D (Yaw Left / Right)
+        // Hat as 2D: x -1 left/+1 right, y -1 back/+1 forward. (0,0) if missing.
+        Vector2 hat = moveAction != null ? moveAction.ReadValue<Vector2>() : Vector2.zero;
+
+        // Forward/back = hat up/down, plus W/S as a keyboard backup
+        float throttleInput = hat.y
+            + (Keyboard.current.wKey.isPressed ? 1f : 0f)   // W = forward
+            - (Keyboard.current.sKey.isPressed ? 1f : 0f);  // S = backward
+        throttleInput = Mathf.Clamp(throttleInput, -1f, 1f); // never past full speed
+
+        // Lever: -1 (minus end) to +1 (plus end), 0 if missing
+        float lever = throttleAction != null ? throttleAction.ReadValue<float>() : 0f;
+        // Max(0, lever) ignores the minus half, so middle or minus = no boost
+        float boost = 1f + Mathf.Max(0f, lever) * maxBoost;
+
+        // Turning from A/D keys only, so the stick's left/right no longer turns the sub
+        float rudderInput = (Keyboard.current.dKey.isPressed ? 1f : 0f)   // D = turn right
+                          - (Keyboard.current.aKey.isPressed ? 1f : 0f);  // A = turn left
 
         float pitchInput = 0f;                                  // Up / Down Arrows (Full 360 Pitch)
         if (Input.GetKey(KeyCode.UpArrow)) pitchInput -= 1f;
         if (Input.GetKey(KeyCode.DownArrow)) pitchInput += 1f;
 
+        // Add the joystick's forward/back (Submarine/Pitch) to the arrow-key pitch.
+        // Push forward = +1 = nose down, like a plane.
+        if (pitchAction != null) pitchInput += pitchAction.ReadValue<float>();
+
+        // Keep the total between -1 and 1 so keyboard + stick can't go past full pitch.
+        pitchInput = Mathf.Clamp(pitchInput, -1f, 1f);
+
         float rollInput = 0f;                                   // Z / C (Full 360 Barrel Roll)
         if (Input.GetKey(KeyCode.Z)) rollInput += 1f;
         if (Input.GetKey(KeyCode.C)) rollInput -= 1f;
+
+        // In this script +1 roll = roll LEFT, so SUBTRACT the stick:
+        // stick right -> roll right, stick left -> roll left
+        if (rollAction != null) rollInput -= rollAction.ReadValue<float>();
+        // Z/C + stick can't go past max roll speed
+        rollInput = Mathf.Clamp(rollInput, -1f, 1f);
 
         float heaveInput = 0f;                                  // Space / Left Ctrl (Ballast Up / Down)
         if (Input.GetKey(KeyCode.Space)) heaveInput += 1f;
@@ -83,6 +129,8 @@ public class SubmarineLocomotion : MonoBehaviour
         float swayInput = 0f;                                   // Q / E (Lateral Thrusters)
         if (Input.GetKey(KeyCode.E)) swayInput += 1f;
         if (Input.GetKey(KeyCode.Q)) swayInput -= 1f;
+        swayInput += hat.x;                            // hat left/right slides the sub
+        swayInput = Mathf.Clamp(swayInput, -1f, 1f);   // hat + keys can't double it
 
         // Emergency All-Stop (R)
         if (Input.GetKeyDown(KeyCode.R))
@@ -94,7 +142,7 @@ public class SubmarineLocomotion : MonoBehaviour
 
         // --- 2. LINEAR THRUST + WATER DRAG ---
         float targetSurge = throttleInput >= 0f
-            ? throttleInput * maxForwardSpeed
+            ? throttleInput * maxForwardSpeed * boost
             : throttleInput * maxReverseSpeed;
 
         float surgeRate = Mathf.Abs(throttleInput) > 0.01f ? surgeAcceleration : linearWaterDrag;
