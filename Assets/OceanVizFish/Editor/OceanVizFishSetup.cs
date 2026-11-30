@@ -161,7 +161,7 @@ public static class OceanVizFishSetup
                 // glTFast "Mecanim" import keeps the animation as clips: play the longest with The Meg's CreatureClipPlayer.
                 if (body.GetComponentInChildren<Animation>(true) == null)
                 {
-                    AnimationClip clip = LongestClip(glbPath);
+                    AnimationClip clip = BestClip(glbPath);
                     if (clip != null) body.AddComponent<CreatureClipPlayer>().clip = clip;
                 }
             }
@@ -582,13 +582,77 @@ public static class OceanVizFishSetup
         return b;
     }
 
-    static AnimationClip LongestClip(string path)
+    /// <summary>
+    /// The clip that actually MOVES the most (not simply the longest one): some models carry a long "pose" clip
+    /// with no movement at all (the loggerhead turtle's 11.5 s clip has 2 keys and still flippers).
+    /// </summary>
+    static AnimationClip BestClip(string path)
     {
         AnimationClip best = null;
+        float bestMotion = -1f;
         foreach (Object o in AssetDatabase.LoadAllAssetsAtPath(path))
-            if (o is AnimationClip c && !c.legacy && !c.name.StartsWith("__preview__") && (best == null || c.length > best.length))
+        {
+            if (!(o is AnimationClip c) || c.legacy || c.name.StartsWith("__preview__") || c.length < 0.1f) continue;
+            float motion = Motion(c);
+            if (motion > bestMotion + 0.001f || (Mathf.Abs(motion - bestMotion) <= 0.001f && best != null && c.length > best.length))
+            {
                 best = c;
+                bestMotion = motion;
+            }
+        }
         return best;
+    }
+
+    /// <summary>How much a clip moves: the total range of all its rotation curves (0 = a still pose).</summary>
+    static float Motion(AnimationClip clip)
+    {
+        float total = 0f;
+        foreach (EditorCurveBinding b in AnimationUtility.GetCurveBindings(clip))
+        {
+            if (!b.propertyName.Contains("Rotation")) continue;   // bone swings; positions and scales hardly change
+            AnimationCurve curve = AnimationUtility.GetEditorCurve(clip, b);
+            if (curve == null || curve.length < 2) continue;
+            float lo = float.MaxValue, hi = float.MinValue;
+            // sample the curve (keys alone can miss the peaks between them)
+            for (int i = 0; i <= 32; i++)
+            {
+                float v = curve.Evaluate(clip.length * i / 32f);
+                lo = Mathf.Min(lo, v); hi = Mathf.Max(hi, v);
+            }
+            total += hi - lo;
+        }
+        return total;
+    }
+
+    [MenuItem("Tools/OceanViz Fish/Refresh Animations (keep fish where they are)")]
+    static void RefreshAnimations()
+    {
+        int fixedCount = 0;
+        var report = new List<string>();
+        foreach (string guid in AssetDatabase.FindAssets("t:Prefab", new[] { PrefabFolder }))
+        {
+            string prefabPath = AssetDatabase.GUIDToAssetPath(guid);
+            GameObject root = PrefabUtility.LoadPrefabContents(prefabPath);
+            try
+            {
+                var player = root.GetComponentInChildren<CreatureClipPlayer>(true);
+                if (player == null) continue;
+                string glb = SpeciesFolder + "/" + root.name + "/model.glb";
+                if (!File.Exists(glb)) continue;
+                AnimationClip clip = BestClip(glb);
+                if (clip == null || clip == player.clip) continue;
+                report.Add($"{root.name}: '{(player.clip != null ? player.clip.name : "none")}' -> '{clip.name}'");
+                player.clip = clip;
+                PrefabUtility.SaveAsPrefabAsset(root, prefabPath);
+                fixedCount++;
+            }
+            finally { PrefabUtility.UnloadPrefabContents(root); }
+        }
+        AssetDatabase.SaveAssets();
+        string msg = fixedCount == 0 ? "Every animal already plays its best animation."
+                                     : $"{fixedCount} animal(s) now play a better animation:\n\n" + string.Join("\n", report);
+        Debug.Log("[OceanViz Fish] " + msg.Replace("\n\n", " ").Replace("\n", "; "));
+        EditorUtility.DisplayDialog("OceanViz Fish", msg + "\n\nThe fish in the scene update by themselves (they are copies of the prefabs).", "OK");
     }
 
     static void SetLayer(GameObject go, int layer)

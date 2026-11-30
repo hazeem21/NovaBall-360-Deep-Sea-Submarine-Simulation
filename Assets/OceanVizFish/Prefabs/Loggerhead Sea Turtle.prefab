@@ -529,7 +529,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: dd513808422fa6e40badb45bdec893f9, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::CreatureClipPlayer
-  clip: {fileID: 3452903945729338321, guid: e467171f3b27bf341a9aa850e64691f7, type: 3}
+  clip: {fileID: 8038581742464663142, guid: e467171f3b27bf341a9aa850e64691f7, type: 3}
   speed: 1
 --- !u!1 &7536532639842830892
 GameObject:
