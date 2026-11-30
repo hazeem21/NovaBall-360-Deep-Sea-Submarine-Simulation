@@ -2,12 +2,14 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Rendering;
 using UnityEngine.Rendering.HighDefinition;   // was UnityEngine.Rendering.Universal (URP) - ported to HDRP
+using UnityEngine.InputSystem;   // lets this script use Input Actions
 
 public class SubmarineLightAndSonar : MonoBehaviour
 {
     [Header("Controls")]
     [SerializeField] KeyCode toggleLightKey = KeyCode.F;
     [SerializeField] KeyCode manualPingKey = KeyCode.Tab;
+    private InputAction scanAction;  // the joystick trigger ("Submarine/Scan")
 
     [Header("Submarine Floodlights")]
     [SerializeField] List<Light> externalFloodlights = new List<Light>();
@@ -54,6 +56,10 @@ public class SubmarineLightAndSonar : MonoBehaviour
 
     void Start()
     {
+        // Find the "Scan" action (name must match exactly)
+        scanAction = InputSystem.actions.FindAction("Submarine/Scan");
+        // Warn in the Console if it wasn't found
+        if (scanAction == null) Debug.LogWarning("Scan action not found!");
         // Auto-find lights under NOVA_ABYSS_Submarine if list wasn't manually filled
         if (externalFloodlights.Count == 0)
         {
@@ -109,8 +115,9 @@ public class SubmarineLightAndSonar : MonoBehaviour
                 TriggerSonarPing();
             }
         }
-        // Manual ping (Tab) now works with the lights on too (was: sonar mode only)
-        if (Input.GetKeyDown(manualPingKey))
+        // Ping on Tab OR trigger pull. "!= null &&" prevents a crash if the action is missing.
+        // WasPressedThisFrame = true only on the frame you pull, so one pull = one ping.
+        if (Input.GetKeyDown(manualPingKey) || (scanAction != null && scanAction.WasPressedThisFrame()))
         {
             TriggerSonarPing();
         }
