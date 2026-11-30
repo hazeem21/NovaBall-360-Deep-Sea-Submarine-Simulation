@@ -15,17 +15,20 @@ Shader "Abyssal/Surface"
             #pragma vertex vert
             #pragma fragment frag
             #include "AbyssalCommon.cginc"
-            struct v2f { float4 pos : SV_POSITION; float3 wp : TEXCOORD0; };
+            struct v2f { float4 pos : SV_POSITION; float3 wp : TEXCOORD0; UNITY_VERTEX_OUTPUT_STEREO };
             static const float2 QC[6] = { float2(-1., -1.), float2(1., -1.), float2(-1., 1.), float2(-1., 1.), float2(1., -1.), float2(1., 1.) };
-            v2f vert(uint vid : SV_VertexID)
+            v2f vert(uint vid : SV_VertexID, uint iid : SV_InstanceID)
             {
                 v2f o; float2 p = QC[vid % 6u];
+                AG_STEREO_INSTANCE(iid);
+                UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(o);
                 o.wp = float3(camPos().x + p.x * 900., 0., camPos().z + p.y * 900.);
                 o.pos = agClip(o.wp);
                 return o;
             }
             float4 frag(v2f i) : SV_Target
             {
+                UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(i);
                 float3 v = i.wp - camPos(); float d = length(v); float3 V = v / d;
                 float fl = ss(260., 60., d);
                 float2 s = (tex2D(_AG_Water, i.wp.xz / 13.).ba + tex2D(_AG_Water, i.wp.zx / 4.7 + .2).ba * .7 + tex2D(_AG_Water, i.wp.xz / 37. + .6).ba * .8) * fl;

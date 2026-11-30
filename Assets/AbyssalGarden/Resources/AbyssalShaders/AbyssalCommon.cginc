@@ -346,6 +346,11 @@ float4 fin(float3 c)
 // PHASE 6: VR SINGLE-PASS INSTANCED STEREO SUPPORT
 // ============================================================
 
+// In single-pass instanced VR (Quest Link / PC VR) URP draws every call twice as many times: even instances are
+// the left eye, odd ones the right eye. Every Abyssal vertex shader starts with AG_STEREO_INSTANCE(iid) (which eye,
+// and the real instance number), writes UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(o) so the copy lands in that eye,
+// and every fragment shader starts with UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(i) so the camera position used
+// for lighting and fog is the right eye's. (Quest standalone uses multiview: the eye comes from the view id.)
 #if defined(UNITY_STEREO_INSTANCING_ENABLED)
     #define AG_STEREO_INSTANCE(iid) unity_StereoEyeIndex = (iid) & 1u; iid = (iid) >> 1u;
 #else

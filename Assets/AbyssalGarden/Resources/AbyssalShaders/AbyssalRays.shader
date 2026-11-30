@@ -17,10 +17,12 @@ Shader "Abyssal/Rays"
             #include "AbyssalCommon.cginc"
             UNITY_DECLARE_DEPTH_TEXTURE(_CameraDepthTexture);
             int _AG_RaySteps;
-            struct v2f { float4 pos : SV_POSITION; float2 ndc : TEXCOORD0; };
-            v2f vert(uint vid : SV_VertexID)
+            struct v2f { float4 pos : SV_POSITION; float2 ndc : TEXCOORD0; UNITY_VERTEX_OUTPUT_STEREO };
+            v2f vert(uint vid : SV_VertexID, uint iid : SV_InstanceID)
             {
                 v2f o;
+                AG_STEREO_INSTANCE(iid);
+                UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(o);
                 float2 p = float2((vid & 1u) * 4. - 1., (vid >> 1u) * 4. - 1.);
                 o.pos = float4(p, UNITY_NEAR_CLIP_VALUE, 1.);
                 o.ndc = p;
@@ -28,8 +30,8 @@ Shader "Abyssal/Rays"
             }
             float4 frag(v2f i) : SV_Target
             {
-                float2 ndc = i.ndc; ndc.y *= _ProjectionParams.x;
-                float3 rv = _AG_CamFwd.xyz + _AG_CamRight.xyz * ndc.x * _AG_CamRight.w + _AG_CamUp.xyz * ndc.y * _AG_CamFwd.w;
+                UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(i);
+                float3 rv = agViewRay(i.ndc);   // this eye's view ray (forward length 1, so rl * eye depth = distance)
                 float rl = length(rv); float3 rd = rv / rl;
                 float2 suv = i.pos.xy / _ScreenParams.xy;
                 float raw = SAMPLE_DEPTH_TEXTURE(_CameraDepthTexture, suv);

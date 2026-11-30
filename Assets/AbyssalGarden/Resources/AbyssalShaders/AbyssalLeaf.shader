@@ -20,6 +20,7 @@ Shader "Abyssal/Leaf"
             float4 pos : SV_POSITION; float3 wp : TEXCOORD0; float3 n : TEXCOORD1; float2 uv : TEXCOORD2;
             nointerpolation float3 col : TEXCOORD3; nointerpolation float4 pr : TEXCOORD4; nointerpolation float2 sd : TEXCOORD5;
             nointerpolation float3 spc : TEXCOORD6; nointerpolation float4 gl : TEXCOORD7;
+            UNITY_VERTEX_OUTPUT_STEREO   // VR: which eye (texture array slice) this copy is drawn into
             float cabin : SV_ClipDistance0;
         };
 
@@ -34,6 +35,8 @@ Shader "Abyssal/Leaf"
         v2f vert(uint vid : SV_VertexID, uint iid : SV_InstanceID)
         {
             v2f o;
+            AG_STEREO_INSTANCE(iid);
+            UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(o);
             LeafData Lf = _AG_Leaves[_AG_Base + (int)iid * _AG_Stride];
             uint seg = vid / 6u, kk = vid % 6u;
             float side = (kk == 1u || kk == 4u || kk == 5u) ? 1. : 0.;
@@ -104,6 +107,7 @@ Shader "Abyssal/Leaf"
             #pragma fragment frag
             float4 frag(v2f i) : SV_Target
             {
+                UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(i);
                 float dist = length(i.wp - camPos());
                 float ca = caus2(i.wp, dist);
                 float3 V = normalize(camPos() - i.wp), L = _AG_Sun.xyz;

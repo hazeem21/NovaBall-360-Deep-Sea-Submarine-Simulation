@@ -23,6 +23,7 @@ Shader "Abyssal/Sprite"
             struct v2f
             {
                 float4 pos : SV_POSITION; float2 uv : TEXCOORD0; nointerpolation float4 pr : TEXCOORD1; float3 wp : TEXCOORD2; nointerpolation float4 col : TEXCOORD3;
+                UNITY_VERTEX_OUTPUT_STEREO   // VR: which eye this copy is drawn into
                 float cabin : SV_ClipDistance0;
             };
 
@@ -34,7 +35,9 @@ Shader "Abyssal/Sprite"
             v2f vertMain(uint vid, uint iid);
             v2f vert(uint vid : SV_VertexID, uint iid : SV_InstanceID)
             {
+                AG_STEREO_INSTANCE(iid);   // VR: which eye, and the real instance number
                 v2f o = vertMain(vid, iid);
+                UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(o);
                 o.cabin = cabinClip(o.wp); // nothing inside the submarine's cabin
                 return o;
             }
@@ -158,6 +161,7 @@ Shader "Abyssal/Sprite"
 
             float4 frag(v2f i) : SV_Target
             {
+                UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(i);
                 float t = agT();
             #if defined(AG_K2)
                 float r = length(i.uv);

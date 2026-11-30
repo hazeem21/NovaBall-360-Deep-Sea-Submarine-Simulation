@@ -24,12 +24,15 @@ Shader "Abyssal/Solid"
         {
             float4 pos : SV_POSITION; float3 wp : TEXCOORD0; float3 n : TEXCOORD1; float3 op : TEXCOORD2; float3 on : TEXCOORD3;
             nointerpolation float4 m : TEXCOORD4; nointerpolation float4 q : TEXCOORD5; float3 ao : TEXCOORD6;
+            UNITY_VERTEX_OUTPUT_STEREO   // VR: which eye (texture array slice) this copy is drawn into
             float cabin : SV_ClipDistance0;
         };
 
         v2f vert(appdata v)
         {
             v2f o;
+            AG_STEREO_INSTANCE(v.iid);
+            UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(o);
             float3 w;
         #ifdef AG_INSTANCED
             uint k = (uint)(_AG_Base + (int)v.iid * _AG_Stride) * 3u;
@@ -75,8 +78,12 @@ Shader "Abyssal/Solid"
                 return o;
             }
 
-            float4 frag(v2f i, float facing : VFACE) : SV_Target
+            // No VFACE input: in VR (single-pass instanced) it cannot sit next to the eye-index inputs on D3D.
+            // Front or back face is worked out from the surface normal and the view direction instead.
+            float4 frag(v2f i) : SV_Target
             {
+                UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(i);
+                float facing = dot(i.n, camPos() - i.wp) >= 0. ? 1. : -1.;
                 int mat = (int)(i.m.x + .5); float sd = i.m.y; float fl_ = facing > 0. ? 1. : -1.;
                 float3 on = normalize(i.on) * fl_; float3 n0 = normalize(i.n) * fl_;
                 float dist = length(i.wp - camPos());

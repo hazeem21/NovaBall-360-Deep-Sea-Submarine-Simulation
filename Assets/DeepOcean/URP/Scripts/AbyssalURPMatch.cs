@@ -13,6 +13,10 @@ using AbyssalGarden;
 /// its fog, ambient light, sun and water colour with the Abyssal world's own values (the same formulas as
 /// AbyssalCommon.cginc and OceanAtmosphere.cs). It also makes every depth read-out use the Abyssal depth zones.
 ///
+/// SURFACE: the URP ocean surface (seen from above the water) is given the Abyssal water's colour and clarity,
+/// so the sea you float on and the sea you see through the lower window are the same water. The material's own
+/// colours are put back when you stop playing, so the material file is not changed.
+///
 /// Put it on the same object as URPOceanAtmosphere ("Ocean_Atmosphere_URP").
 /// </summary>
 [DefaultExecutionOrder(1000)]   // after URPOceanAtmosphere
@@ -29,6 +33,14 @@ public class AbyssalURPMatch : MonoBehaviour
     [Tooltip("Seconds to fade at the waterline.")]
     public float transitionTime = 0.6f;
 
+    [Header("Ocean surface (seen from above the water)")]
+    [Tooltip("Colour the URP ocean surface with the Abyssal world's water, so both look like the same sea.")]
+    public bool matchOceanSurface = true;
+    [Tooltip("How far you can see into the water from above (m) before it turns fully into the deep water colour.")]
+    public float surfaceClarity = 20f;
+    [Tooltip("How dark the open (deep) water looks from above, compared with the Abyssal water colour.")]
+    [Range(0.1f, 1f)] public float deepWaterBrightness = 0.35f;
+
     [Header("Read-only (for checking)")]
     [SerializeField] bool abyssalWorldFound;
     [SerializeField] float realDepthMetres;
@@ -41,6 +53,13 @@ public class AbyssalURPMatch : MonoBehaviour
     static readonly Vector3 KDeep = new Vector3(.05f, .022f, .017f);
     const float DeepY = -60f;
     static readonly int UnderwaterColorId = Shader.PropertyToID("_UnderwaterColor");
+    static readonly int DeepColorId = Shader.PropertyToID("_DeepColor"), ShallowColorId = Shader.PropertyToID("_ShallowColor"),
+        ScatterColorId = Shader.PropertyToID("_ScatterColor"), DepthMaxId = Shader.PropertyToID("_DepthMaxDistance");
+
+    // The ocean material's own look, put back when this stops.
+    Material surfaceMaterial;
+    Color savedDeep, savedShallow, savedScatter;
+    float savedDepthMax;
 
     AbyssalWorld world;
     float nextSearch, blend;
@@ -55,6 +74,44 @@ public class AbyssalURPMatch : MonoBehaviour
     {
         OceanScaleSettings.UseAbyssalDepthZones = false;
         RestoreLights();
+        RestoreSurface();
+    }
+
+    /// <summary>The URP ocean surface in the Abyssal water's colours (sunlit zone, just below the surface).</summary>
+    void MatchSurface()
+    {
+        URPOcean ocean = atmosphere != null ? atmosphere.ocean : null;
+        Material m = ocean != null ? ocean.oceanMaterial : null;
+        if (m == null) return;
+        if (surfaceMaterial != m)
+        {
+            RestoreSurface();
+            surfaceMaterial = m;
+            savedDeep = m.GetColor(DeepColorId); savedShallow = m.GetColor(ShallowColorId);
+            savedScatter = m.GetColor(ScatterColorId); savedDepthMax = m.GetFloat(DepthMaxId);
+        }
+
+        // The Abyssal water colour at the surface (linear, as the Abyssal shaders use it).
+        Color water = OceanAtmosphere.WaterColour(-2f);
+        Color deep = water * deepWaterBrightness;                    // open water seen from above
+        Color shallow = Color.Lerp(water, Color.white, 0.3f);        // the tint of things just under the surface
+        Color scatter = Color.Lerp(water, new Color(0.2f, 0.9f, 0.8f), 0.35f);   // sun through the wave crests
+        deep.a = shallow.a = scatter.a = 1f;
+        // Material colours are set in gamma (sRGB) space; the Abyssal values are linear.
+        m.SetColor(DeepColorId, deep.gamma);
+        m.SetColor(ShallowColorId, shallow.gamma);
+        m.SetColor(ScatterColorId, scatter.gamma);
+        m.SetFloat(DepthMaxId, surfaceClarity);
+    }
+
+    void RestoreSurface()
+    {
+        if (surfaceMaterial == null) return;
+        surfaceMaterial.SetColor(DeepColorId, savedDeep);
+        surfaceMaterial.SetColor(ShallowColorId, savedShallow);
+        surfaceMaterial.SetColor(ScatterColorId, savedScatter);
+        surfaceMaterial.SetFloat(DepthMaxId, savedDepthMax);
+        surfaceMaterial = null;
     }
 
     void Start()
@@ -76,6 +133,8 @@ public class AbyssalURPMatch : MonoBehaviour
     {
         if (world == null && Time.time >= nextSearch) { world = FindFirstObjectByType<AbyssalWorld>(); nextSearch = Time.time + 1f; }
         abyssalWorldFound = world != null;
+        if (matchOceanSurface && world != null && world.Ready) MatchSurface();
+        else RestoreSurface();
         Camera cam = Camera.main;
         if (cam == null) return;
 
