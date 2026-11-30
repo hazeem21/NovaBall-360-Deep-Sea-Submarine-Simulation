@@ -17,6 +17,10 @@ using Object = UnityEngine.Object;
 ///     really lives (one OceanVizSchool per school), under "OceanViz_Fish".
 /// Running it again rebuilds everything and replaces the fish it added before.
 ///
+/// YOUR OWN SPECIES: a folder in Assets/OceanVizFish/Species that is not in OceanViz's list (e.g. "Angler Fish") is
+/// added too, using its settings from ExtraSpecies below. The model may be model.glb or any .glb / .fbx in the folder,
+/// and the textures are found by name (BaseColor / Normal / Metal(lic/ness) / Roughness / Emission / Emissive).
+///
 /// YOUR SIZES ARE KEPT: before rebuilding, it looks at how big you made each species (resizing fish or a school in
 /// the scene, or the prefab in Assets/OceanVizFish/Prefabs: its root or its "Model") and uses that size again.
 /// Scene sizes are saved per species in Assets/OceanVizFish/FishSizes.json (delete a line there, or the file,
@@ -116,8 +120,19 @@ public static class OceanVizFishSetup
             Preset p = list.items[i];
             if (Array.IndexOf(Skip, p.name) >= 0) continue;
             string folder = SpeciesFolder + "/" + p.name;
-            if (!File.Exists(folder + "/model.glb")) { Debug.LogWarning($"[OceanViz Fish] {p.name}: no model.glb, skipped."); continue; }
+            if (ModelPath(folder) == null) { Debug.LogWarning($"[OceanViz Fish] {p.name}: no model (.glb / .fbx), skipped."); continue; }
             EditorUtility.DisplayProgressBar("OceanViz Fish", "Preparing " + p.name, (float)i / list.items.Length);
+            Species s = MakePrefab(p, folder, shader, fishLayer);
+            if (s != null) result.Add(s);
+        }
+
+        // Your own species (not in OceanViz's list): only if its folder and model are there.
+        foreach (Preset p in ExtraSpecies())
+        {
+            if (Array.Exists(list.items, x => x.name == p.name)) continue;
+            string folder = SpeciesFolder + "/" + p.name;
+            if (ModelPath(folder) == null) continue;
+            EditorUtility.DisplayProgressBar("OceanViz Fish", "Preparing " + p.name, 1f);
             Species s = MakePrefab(p, folder, shader, fishLayer);
             if (s != null) result.Add(s);
         }
@@ -127,16 +142,16 @@ public static class OceanVizFishSetup
 
     static Species MakePrefab(Preset p, string folder, Shader shader, int fishLayer)
     {
-        string glbPath = folder + "/model.glb";
-        var model = AssetDatabase.LoadAssetAtPath<GameObject>(glbPath);
-        if (model == null) { Debug.LogWarning($"[OceanViz Fish] {p.name}: model.glb did not import as a 3D model, skipped."); return null; }
+        string glbPath = ModelPath(folder);
+        var model = glbPath != null ? AssetDatabase.LoadAssetAtPath<GameObject>(glbPath) : null;
+        if (model == null) { Debug.LogWarning($"[OceanViz Fish] {p.name}: the model did not import as a 3D model, skipped."); return null; }
 
         // The first mesh in the file, the same one OceanViz uses.
         var smr = model.GetComponentInChildren<SkinnedMeshRenderer>(true);
         var mf = model.GetComponentInChildren<MeshFilter>(true);
         bool skinned = p.bone_animated && smr != null;
         Mesh mesh = skinned ? smr.sharedMesh : (mf != null ? mf.sharedMesh : (smr != null ? smr.sharedMesh : null));
-        if (mesh == null) { Debug.LogWarning($"[OceanViz Fish] {p.name}: no mesh in model.glb, skipped."); return null; }
+        if (mesh == null) { Debug.LogWarning($"[OceanViz Fish] {p.name}: no mesh in {Path.GetFileName(glbPath)}, skipped."); return null; }
 
         Material mat = MakeMaterial(p, folder, shader, mesh);
 
@@ -154,15 +169,28 @@ public static class OceanVizFishSetup
             if (skinned)
             {
                 // Rigged animals (cuttlefish, octopus, squid, turtle): the whole model with its bones.
-                body = Object.Instantiate(model);
-                body.name = "Model";
-                body.transform.SetParent(root.transform, false);
+                GameObject rig = Object.Instantiate(model);
+                if (ExtraLength.ContainsKey(p.name))
+                {
+                    // Your own models: "Model" is an empty holder that sets the direction and size, and the animated
+                    // model ("Rig") sits inside it, so the animation can never turn or move the fish itself.
+                    body = new GameObject("Model");
+                    body.transform.SetParent(root.transform, false);
+                    rig.name = "Rig";
+                    rig.transform.SetParent(body.transform, false);
+                }
+                else
+                {
+                    body = rig;
+                    body.name = "Model";
+                    body.transform.SetParent(root.transform, false);
+                }
                 foreach (var sk in body.GetComponentsInChildren<SkinnedMeshRenderer>(true)) sk.updateWhenOffscreen = true;
-                // glTFast "Mecanim" import keeps the animation as clips: play the longest with The Meg's CreatureClipPlayer.
-                if (body.GetComponentInChildren<Animation>(true) == null)
+                // glTFast "Mecanim" import keeps the animation as clips: play the best one with The Meg's CreatureClipPlayer.
+                if (rig.GetComponentInChildren<Animation>(true) == null)
                 {
                     AnimationClip clip = BestClip(glbPath);
-                    if (clip != null) body.AddComponent<CreatureClipPlayer>().clip = clip;
+                    if (clip != null) rig.AddComponent<CreatureClipPlayer>().clip = clip;
                 }
             }
             else
@@ -173,10 +201,26 @@ public static class OceanVizFishSetup
                 body.AddComponent<MeshFilter>().sharedMesh = mesh;
                 body.AddComponent<MeshRenderer>().sharedMaterials = Enumerable.Repeat(mat, Mathf.Max(1, mesh.subMeshCount)).ToArray();
             }
+            bool knownYaw = ExtraYaw.TryGetValue(p.name, out float headYaw);
             if (oldModel != null)
             {
                 body.transform.localRotation = oldModelRotation;
                 body.transform.localScale = oldModelScale;
+                // An earlier version of this tool turned your own models +90 degrees, which made the angler fish swim
+                // tail-first. If the prefab still has exactly that turn, use the correct one instead.
+                if (knownYaw && Mathf.Abs(Mathf.DeltaAngle(oldModelRotation.eulerAngles.y, 90f)) < 1f
+                    && Mathf.Abs(Mathf.DeltaAngle(headYaw, 90f)) > 1f)
+                    body.transform.localRotation = Quaternion.Euler(0f, headYaw, 0f);
+            }
+            else if (ExtraLength.TryGetValue(p.name, out float targetLength))
+            {
+                // Your own model, first time: turn it so its HEAD points forward (+Z) and give it a real-world length.
+                // (Turn or resize the prefab's "Model" afterwards if needed; the tool keeps your change.)
+                Bounds raw = RendererBounds(body);
+                float yaw = knownYaw ? headYaw : (raw.size.x > raw.size.z * 1.3f ? 90f : 0f);
+                body.transform.localRotation = Quaternion.Euler(0f, yaw, 0f);
+                float longest = Mathf.Max(raw.size.x, raw.size.y, raw.size.z);
+                if (longest > 0.0001f) body.transform.localScale *= targetLength / longest;
             }
             foreach (Renderer r in body.GetComponentsInChildren<Renderer>(true))
             {
@@ -227,11 +271,11 @@ public static class OceanVizFishSetup
         if (mat == null) { mat = new Material(shader); AssetDatabase.CreateAsset(mat, path); }
         mat.shader = shader;
 
-        SetTexture(mat, "_BaseColor", folder + "/base_color.png", false);
-        SetTexture(mat, "_Normal", folder + "/normal.png", true);
-        SetTexture(mat, "_Metallic", folder + "/metallic.png", false);
-        SetTexture(mat, "_Roughness", folder + "/roughness.png", false);
-        SetTexture(mat, "_Emission", folder + "/emission.png", false);
+        SetTexture(mat, "_BaseColor", TexturePath(folder, "base_color", "basecolor", "albedo", "diffuse"), false);
+        SetTexture(mat, "_Normal", TexturePath(folder, "normal"), true);
+        SetTexture(mat, "_Metallic", TexturePath(folder, "metallic", "metalness"), false);
+        SetTexture(mat, "_Roughness", TexturePath(folder, "roughness"), false);
+        SetTexture(mat, "_Emission", TexturePath(folder, "emission", "emissive"), false);
 
         // The swim animation: the same numbers OceanViz uses for this species.
         mat.SetFloat("_AnimationSpeed", p.animation_speed);
@@ -260,7 +304,7 @@ public static class OceanVizFishSetup
 
     static void SetTexture(Material mat, string property, string path, bool normalMap)
     {
-        if (!File.Exists(path)) return;
+        if (path == null || !File.Exists(path)) return;
         if (normalMap && AssetImporter.GetAtPath(path) is TextureImporter importer && importer.textureType != TextureImporterType.NormalMap)
         {
             importer.textureType = TextureImporterType.NormalMap;
@@ -370,7 +414,8 @@ public static class OceanVizFishSetup
         { "Whale Shark",               new Life(    0,    300, false,      2,     1) },
         { "Fin Whale",                 new Life(    0,    400, false,      1,     1) },
         { "Myctophids",                new Life(  200,   1500, false,      3,    30) },   // lanternfish: the twilight zone
-        { "Megalodon",                 new Life( 1000,  11000, false,      2,     1) },   // The Meg: two of them, deep, below the thermocline
+        { "Megalodon",                 new Life( 1000,  11000, false,      2,     1) },
+        { "Angler Fish",               new Life( 1000,   4500, false,     12,     1) },   // your own species: lone hunters of the midnight zone   // The Meg: two of them, deep, below the thermocline
     };
 
     static Life LifeOf(Preset p)
@@ -570,6 +615,63 @@ public static class OceanVizFishSetup
         return values[values.Count / 2];
     }
 
+    // ---------------------------------------------------------------- your own species (not in OceanViz's list)
+    // Real-world length (m) given to the model the first time it is built.
+    static readonly Dictionary<string, float> ExtraLength = new Dictionary<string, float>
+    {
+        { "Angler Fish", 0.8f },
+    };
+
+    // How much to turn the model (degrees around Y) so its HEAD points forward (+Z).
+    // The angler fish model lies along X with its head and lure at +X (tail at -X): -90 turns +X to +Z.
+    static readonly Dictionary<string, float> ExtraYaw = new Dictionary<string, float>
+    {
+        { "Angler Fish", -90f },
+    };
+
+    static IEnumerable<Preset> ExtraSpecies()
+    {
+        // Angler fish: a rigged, animated model (its own swim animation moves it, so no shader wave).
+        yield return new Preset
+        {
+            name = "Angler Fish",
+            move_speed = 0.6f, animation_speed = 1.5f, sine_wavelength = 1f,
+            positive_y_clip = 1f, negative_y_clip = 1f,
+            sine_deformation_amplitude = new V3(), secondary_2_animation_amplitude = new V3(), side_to_side_amplitude = new V3(),
+            yaw_amplitude = new V3(), rolling_spine_amplitude = new V3(),
+            bone_animated = true, seabed_bound = false,
+            tags = new[] { "lone", "predator", "deep" }, habitats = new string[0],
+        };
+    }
+
+    /// <summary>The species' 3D model: model.glb, otherwise the first .glb / .gltf / .fbx in its folder. Null if none.</summary>
+    static string ModelPath(string folder)
+    {
+        if (!Directory.Exists(folder)) return null;
+        if (File.Exists(folder + "/model.glb")) return folder + "/model.glb";
+        foreach (string ext in new[] { "*.glb", "*.gltf", "*.fbx" })
+        {
+            string[] files = Directory.GetFiles(folder, ext);
+            if (files.Length > 0) return files[0].Replace('\\', '/');
+        }
+        return null;
+    }
+
+    /// <summary>A texture in the folder whose file name contains one of the keys (e.g. "basecolor"). Null if none.</summary>
+    static string TexturePath(string folder, params string[] keys)
+    {
+        if (!Directory.Exists(folder)) return null;
+        foreach (string file in Directory.GetFiles(folder))
+        {
+            string ext = Path.GetExtension(file).ToLowerInvariant();
+            if (ext != ".png" && ext != ".jpg" && ext != ".jpeg" && ext != ".tga") continue;
+            string n = Path.GetFileNameWithoutExtension(file).ToLowerInvariant().Replace("-", "_");
+            foreach (string k in keys)
+                if (n == k || n.Contains(k)) return file.Replace('\\', '/');
+        }
+        return null;
+    }
+
     // ---------------------------------------------------------------- helpers
     static float R(System.Random rng, float a, float b) => a + (float)rng.NextDouble() * (b - a);
 
@@ -637,8 +739,8 @@ public static class OceanVizFishSetup
             {
                 var player = root.GetComponentInChildren<CreatureClipPlayer>(true);
                 if (player == null) continue;
-                string glb = SpeciesFolder + "/" + root.name + "/model.glb";
-                if (!File.Exists(glb)) continue;
+                string glb = ModelPath(SpeciesFolder + "/" + root.name);
+                if (glb == null) continue;
                 AnimationClip clip = BestClip(glb);
                 if (clip == null || clip == player.clip) continue;
                 report.Add($"{root.name}: '{(player.clip != null ? player.clip.name : "none")}' -> '{clip.name}'");

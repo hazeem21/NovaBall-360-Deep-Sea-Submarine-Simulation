@@ -48,6 +48,9 @@ namespace AbyssalGarden
         [Header("Physics")]
         [Tooltip("Gives the fish schools, mantas, jellyfish and other creatures invisible Rigidbodies, so the submarine cannot pass through them.")]
         public bool creatureColliders = true;
+        [Tooltip("The Abyssal Garden's own simple anglerfish (dark shapes with a glowing lure). Off: replaced by the OceanViz 'Angler Fish' " +
+                 "(Tools > OceanViz Fish > Add All Fish To Open Scene).")]
+        public bool abyssalAnglers = false;
         /// <summary>The clock the creature shader animates with; the creature bodies follow the same clock.</summary>
         public float CreatureTime => Now;
 
@@ -319,7 +322,7 @@ namespace AbyssalGarden
             jellyMat.SetFloat("_SrcBlend", (float)BlendMode.One); jellyMat.SetFloat("_DstBlend", (float)BlendMode.One); jellyMat.SetFloat("_ZWrite", 0);
             void Creature(Material m, Mesh mesh, List<float> d, int kind) { if (d.Count > 0) batches.Add(new GpuBatch(m, mesh, 0, d, 8, "_AG_Data", kind)); }
             Creature(crMat, Ms["fish"], W.Fish, 0); Creature(crMat, Ms["manta"], W.Mantas, 1); Creature(crMat, Ms["fish"], W.Lantern, 2);
-            Creature(crMat, Ms["angler"], W.Anglers, 3); Creature(crMat, Ms["fish"], W.Snailfish, 5); Creature(jellyMat, Ms["jelly"], W.Jellies, 4);
+            if (abyssalAnglers) Creature(crMat, Ms["angler"], W.Anglers, 3); Creature(crMat, Ms["fish"], W.Snailfish, 5); Creature(jellyMat, Ms["jelly"], W.Jellies, 4);
 
             // invisible physics bodies that follow the creatures, so the submarine cannot pass through them
             if (Application.isPlaying && creatureColliders)
@@ -330,7 +333,7 @@ namespace AbyssalGarden
                 bodies.Add(AbyssalCreatureColliders.Kind.Fish, W.Fish, Ms["fish"].bounds);
                 bodies.Add(AbyssalCreatureColliders.Kind.Manta, W.Mantas, Ms["manta"].bounds);
                 bodies.Add(AbyssalCreatureColliders.Kind.Lantern, W.Lantern, Ms["fish"].bounds);
-                bodies.Add(AbyssalCreatureColliders.Kind.Angler, W.Anglers, Ms["angler"].bounds);
+                if (abyssalAnglers) bodies.Add(AbyssalCreatureColliders.Kind.Angler, W.Anglers, Ms["angler"].bounds);
                 bodies.Add(AbyssalCreatureColliders.Kind.Snailfish, W.Snailfish, Ms["fish"].bounds);
                 bodies.Add(AbyssalCreatureColliders.Kind.Jelly, W.Jellies, Ms["jelly"].bounds);
             }
@@ -344,7 +347,7 @@ namespace AbyssalGarden
                 batches.Add(new GpuBatch(m, null, verts, d, fpi, "_AG_Data", kind));
             }
             Sprite(W.Bubbles, 8, 0, 6); Sprite(W.Glints, 8, 1, 6); Sprite(new List<float>(W.Snow), 4, 2, 6); Sprite(W.Smoke, 8, 3, 6); Sprite(W.Glows, 8, 4, 6);
-            Sprite(W.Anglers, 8, 5, 6); Sprite(W.Jellies, 8, 6, 480);
+            if (abyssalAnglers) Sprite(W.Anglers, 8, 5, 6);   // their glowing lures Sprite(W.Jellies, 8, 6, 480);
             surfaceMat = Own(new Material(surfaceShader)); backdropMat = Own(new Material(backdropShader)); raysMat = Own(new Material(raysShader));
 
             Shader.SetGlobalTexture("_AG_Vol", volume);

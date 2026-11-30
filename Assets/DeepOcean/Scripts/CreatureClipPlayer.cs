@@ -15,12 +15,20 @@ public class CreatureClipPlayer : MonoBehaviour
     public AnimationClip clip;
     [Tooltip("Animation speed (1 = normal).")]
     public float speed = 1f;
+    [Tooltip("Keep this object where it is: the clip may only bend the bones, not move or turn the whole animal " +
+             "(some clips have the model's root swimming or spinning, which would fight the swim script).")]
+    public bool pinRoot = true;
 
     PlayableGraph graph;
     AnimationClipPlayable playable;
+    Vector3 rootPosition, rootScale;
+    Quaternion rootRotation;
 
     void Start()
     {
+        rootPosition = transform.localPosition;
+        rootRotation = transform.localRotation;
+        rootScale = transform.localScale;
         if (clip == null) return;
 
         var animator = GetComponent<Animator>();
@@ -42,6 +50,15 @@ public class CreatureClipPlayer : MonoBehaviour
         // Loop the clip even if it was not imported as "looping".
         if (playable.IsValid() && clip != null && clip.length > 0f && playable.GetTime() >= clip.length)
             playable.SetTime(playable.GetTime() % clip.length);
+    }
+
+    void LateUpdate()
+    {
+        // The animation has been applied by now: put the animal's root back, keep only the bone movement.
+        if (!pinRoot || clip == null) return;
+        transform.localPosition = rootPosition;
+        transform.localRotation = rootRotation;
+        transform.localScale = rootScale;
     }
 
     void OnDestroy()

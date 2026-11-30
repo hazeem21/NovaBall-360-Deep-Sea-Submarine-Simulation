@@ -561,6 +561,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CreatureClipPlayer
   clip: {fileID: -2523795927780956352, guid: e21b13517b1310d47a74c9eacf8eafd9, type: 3}
   speed: 1
+  pinRoot: 1
 --- !u!1 &6541140750489360028
 GameObject:
   m_ObjectHideFlags: 0

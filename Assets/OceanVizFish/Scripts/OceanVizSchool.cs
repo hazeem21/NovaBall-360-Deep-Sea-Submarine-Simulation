@@ -90,7 +90,7 @@ public class OceanVizSchool : MonoBehaviour
     // Names of animals that are NOT scared of the submarine (predators, and big or curious animals).
     static readonly string[] Fearless =
     {
-        "shark", "mako", "thresher", "megalodon", "octopus", "whale", "dolphin", "orca", "seal", "marlin", "sailfish", "swordfish", "manta", "sunfish",
+        "shark", "mako", "thresher", "megalodon", "octopus", "angler", "whale", "dolphin", "orca", "seal", "marlin", "sailfish", "swordfish", "manta", "sunfish",
     };
     const float BigAnimalLength = 3f;   // this long or longer: not scared either
 
