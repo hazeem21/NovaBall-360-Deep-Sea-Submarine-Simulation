@@ -1,0 +1,29 @@
+{
+    "name": "AbyssalGarden.Runtime",
+    "rootNamespace": "AbyssalGarden",
+    "references": [
+        "Unity.RenderPipelines.Universal.Runtime",
+        "Unity.RenderPipelines.Core.Runtime",
+        "Unity.InputSystem"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [
+        {
+            "name": "com.unity.render-pipelines.universal",
+            "expression": "",
+            "define": "ABYSS_URP"
+        },
+        {
+            "name": "com.unity.inputsystem",
+            "expression": "",
+            "define": "ABYSS_INPUT_SYSTEM"
+        }
+    ],
+    "noEngineReferences": false
+}

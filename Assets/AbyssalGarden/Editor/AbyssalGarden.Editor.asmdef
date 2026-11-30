@@ -1,0 +1,26 @@
+{
+    "name": "AbyssalGarden.Editor",
+    "rootNamespace": "AbyssalGarden.EditorTools",
+    "references": [
+        "AbyssalGarden.Runtime",
+        "Unity.RenderPipelines.Universal.Runtime",
+        "Unity.RenderPipelines.Core.Runtime"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [
+        {
+            "name": "com.unity.render-pipelines.universal",
+            "expression": "",
+            "define": "ABYSS_URP"
+        }
+    ],
+    "noEngineReferences": false
+}

@@ -1,0 +1,626 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.Rendering;
+using Object = UnityEngine.Object;
+
+/// <summary>
+/// Tools > OceanViz Fish > Add All Fish To Open Scene
+///  1. Reads Assets/OceanVizFish/Species/entity_properties.json (OceanViz's settings for every species).
+///  2. For every species: imports normal.png as a Normal Map, makes a material with the OceanViz fish shader,
+///     and saves a prefab (Rigidbody + Box Collider + OceanVizFish + the model) in Assets/OceanVizFish/Prefabs.
+///  3. Places schools of every species at random all over the ocean, each only at the depths where that species
+///     really lives (one OceanVizSchool per school), under "OceanViz_Fish".
+/// Running it again rebuilds everything and replaces the fish it added before.
+///
+/// YOUR SIZES ARE KEPT: before rebuilding, it looks at how big you made each species (resizing fish or a school in
+/// the scene, or the prefab in Assets/OceanVizFish/Prefabs: its root or its "Model") and uses that size again.
+/// Scene sizes are saved per species in Assets/OceanVizFish/FishSizes.json (delete a line there, or the file,
+/// to go back to the original size).
+/// </summary>
+public static class OceanVizFishSetup
+{
+    const string RootFolder = "Assets/OceanVizFish";
+    const string SpeciesFolder = RootFolder + "/Species";
+    const string MaterialFolder = RootFolder + "/Materials";
+    const string PrefabFolder = RootFolder + "/Prefabs";
+    const string ShaderName = "Shader Graphs/FishAdvancedShaderGraph";
+    const string SceneRootName = "OceanViz_Fish";
+    const string FishLayerName = "Fish";
+    static readonly string[] Skip = { "Seabird Gannet", "Seabird Shearwater" };   // birds, not sea life
+
+    // ---------------------------------------------------------------- OceanViz settings (names as in the json file)
+    [Serializable] class V3 { public float x, y, z; }
+    [Serializable]
+    class Preset
+    {
+        public string name;
+        public float animation_speed, move_speed, sine_wavelength;
+        public float secondary_1_animation_amplitude, invert_secondary_1_animation, invert_secondary_2_animation;
+        public float positive_y_clip, negative_y_clip;
+        public V3 sine_deformation_amplitude, secondary_2_animation_amplitude, side_to_side_amplitude, yaw_amplitude, rolling_spine_amplitude;
+        public bool bone_animated, seabed_bound;
+        public string[] tags, habitats;
+        public bool Has(string tag) => tags != null && Array.IndexOf(tags, tag) >= 0;
+        public bool Lives(string habitat) => habitats != null && Array.IndexOf(habitats, habitat) >= 0;
+    }
+    [Serializable] class PresetList { public Preset[] items; }
+
+    class Species { public Preset preset; public GameObject prefab; public Vector3 size; }
+
+    // ---------------------------------------------------------------- menu
+    [MenuItem("Tools/OceanViz Fish/Add All Fish To Open Scene")]
+    internal static void AddAll()
+    {
+        var scene = EditorSceneManager.GetActiveScene();
+        if (!EditorUtility.DisplayDialog("OceanViz Fish",
+                $"Build the fish prefabs and add every OceanViz species to '{scene.name}'?\n\nFish added before by this tool are replaced.",
+                "Add fish", "Cancel")) return;
+        try
+        {
+            Dictionary<string, float> sizes = LoadSizes();
+            RememberSceneSizes(sizes);   // before anything is replaced
+            SaveSizes(sizes);
+            List<Species> species = PrepareAll();
+            int count = PlaceAll(species, sizes);
+            EditorSceneManager.MarkSceneDirty(scene);
+            EditorUtility.DisplayDialog("OceanViz Fish",
+                $"Added {count} animals of {species.Count} species under '{SceneRootName}'.\n\nPress Ctrl+S to save the scene.", "OK");
+        }
+        catch (Exception e)
+        {
+            Debug.LogException(e);
+            EditorUtility.DisplayDialog("OceanViz Fish", "Something went wrong:\n\n" + e.Message + "\n\nThe Console has the details.", "OK");
+        }
+        finally
+        {
+            EditorUtility.ClearProgressBar();
+        }
+    }
+
+    [MenuItem("Tools/OceanViz Fish/Remove Fish From Open Scene")]
+    static void RemoveAll()
+    {
+        GameObject root = GameObject.Find(SceneRootName);
+        if (root == null) { EditorUtility.DisplayDialog("OceanViz Fish", "This scene has no OceanViz fish.", "OK"); return; }
+        var scene = root.scene;
+        Dictionary<string, float> sizes = LoadSizes();
+        RememberSceneSizes(sizes);   // so adding them again later brings back your sizes
+        SaveSizes(sizes);
+        Undo.DestroyObjectImmediate(root);
+        EditorSceneManager.MarkSceneDirty(scene);
+    }
+
+    // ---------------------------------------------------------------- 1 + 2: materials and prefabs
+    static List<Species> PrepareAll()
+    {
+        string jsonPath = SpeciesFolder + "/entity_properties.json";
+        if (!File.Exists(jsonPath))
+            throw new Exception($"'{jsonPath}' was not found. Do Step 1 of the guide first.");
+        Shader shader = Shader.Find(ShaderName);
+        if (shader == null)
+            throw new Exception($"The shader '{ShaderName}' was not found. Copy the three shader files (Step 1) and let Unity import them.");
+
+        PresetList list = JsonUtility.FromJson<PresetList>("{\"items\":" + File.ReadAllText(jsonPath) + "}");
+        CreateFolder(MaterialFolder);
+        CreateFolder(PrefabFolder);
+        int fishLayer = CreateLayer(FishLayerName);
+
+        var result = new List<Species>();
+        for (int i = 0; i < list.items.Length; i++)
+        {
+            Preset p = list.items[i];
+            if (Array.IndexOf(Skip, p.name) >= 0) continue;
+            string folder = SpeciesFolder + "/" + p.name;
+            if (!File.Exists(folder + "/model.glb")) { Debug.LogWarning($"[OceanViz Fish] {p.name}: no model.glb, skipped."); continue; }
+            EditorUtility.DisplayProgressBar("OceanViz Fish", "Preparing " + p.name, (float)i / list.items.Length);
+            Species s = MakePrefab(p, folder, shader, fishLayer);
+            if (s != null) result.Add(s);
+        }
+        AssetDatabase.SaveAssets();
+        return result;
+    }
+
+    static Species MakePrefab(Preset p, string folder, Shader shader, int fishLayer)
+    {
+        string glbPath = folder + "/model.glb";
+        var model = AssetDatabase.LoadAssetAtPath<GameObject>(glbPath);
+        if (model == null) { Debug.LogWarning($"[OceanViz Fish] {p.name}: model.glb did not import as a 3D model, skipped."); return null; }
+
+        // The first mesh in the file, the same one OceanViz uses.
+        var smr = model.GetComponentInChildren<SkinnedMeshRenderer>(true);
+        var mf = model.GetComponentInChildren<MeshFilter>(true);
+        bool skinned = p.bone_animated && smr != null;
+        Mesh mesh = skinned ? smr.sharedMesh : (mf != null ? mf.sharedMesh : (smr != null ? smr.sharedMesh : null));
+        if (mesh == null) { Debug.LogWarning($"[OceanViz Fish] {p.name}: no mesh in model.glb, skipped."); return null; }
+
+        Material mat = MakeMaterial(p, folder, shader, mesh);
+
+        // Keep the size / direction you gave the prefab before (its root, and its "Model" child).
+        var oldPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(PrefabFolder + "/" + p.name + ".prefab");
+        Vector3 oldRootScale = oldPrefab != null ? oldPrefab.transform.localScale : Vector3.one;
+        Transform oldModel = oldPrefab != null ? oldPrefab.transform.Find("Model") : null;
+        Quaternion oldModelRotation = oldModel != null ? oldModel.localRotation : Quaternion.identity;
+        Vector3 oldModelScale = oldModel != null ? oldModel.localScale : Vector3.one;
+
+        var root = new GameObject(p.name);
+        try
+        {
+            GameObject body;
+            if (skinned)
+            {
+                // Rigged animals (cuttlefish, octopus, squid, turtle): the whole model with its bones.
+                body = Object.Instantiate(model);
+                body.name = "Model";
+                body.transform.SetParent(root.transform, false);
+                foreach (var sk in body.GetComponentsInChildren<SkinnedMeshRenderer>(true)) sk.updateWhenOffscreen = true;
+                // glTFast "Mecanim" import keeps the animation as clips: play the longest with The Meg's CreatureClipPlayer.
+                if (body.GetComponentInChildren<Animation>(true) == null)
+                {
+                    AnimationClip clip = LongestClip(glbPath);
+                    if (clip != null) body.AddComponent<CreatureClipPlayer>().clip = clip;
+                }
+            }
+            else
+            {
+                // Everyone else: just the mesh. The shader does the swimming.
+                body = new GameObject("Model");
+                body.transform.SetParent(root.transform, false);
+                body.AddComponent<MeshFilter>().sharedMesh = mesh;
+                body.AddComponent<MeshRenderer>().sharedMaterials = Enumerable.Repeat(mat, Mathf.Max(1, mesh.subMeshCount)).ToArray();
+            }
+            if (oldModel != null)
+            {
+                body.transform.localRotation = oldModelRotation;
+                body.transform.localScale = oldModelScale;
+            }
+            foreach (Renderer r in body.GetComponentsInChildren<Renderer>(true))
+            {
+                r.sharedMaterials = Enumerable.Repeat(mat, Mathf.Max(1, r.sharedMaterials.Length)).ToArray();
+                r.shadowCastingMode = ShadowCastingMode.Off;   // like OceanViz; cheaper
+            }
+
+            // Centre the model on the prefab's pivot, so the fish turns around the middle of its body.
+            Bounds b = RendererBounds(body);
+            if (b.size.sqrMagnitude < 0.000001f) b = mesh.bounds;
+            body.transform.localPosition -= b.center;
+            Vector3 size = b.size;
+
+            var box = root.AddComponent<BoxCollider>();
+            box.size = size * 0.9f;                           // a little inside the fin tips
+            var fish = root.AddComponent<OceanVizFish>();     // this also adds the Rigidbody
+            var rb = root.GetComponent<Rigidbody>();
+            rb.mass = Mathf.Max(0.05f, size.x * size.y * size.z * 500f);   // about half the box is animal, 1000 kg per m3
+            rb.useGravity = false;
+            rb.linearDamping = 0.5f;
+            rb.angularDamping = 5f;
+            rb.constraints = RigidbodyConstraints.FreezeRotation;
+            rb.interpolation = RigidbodyInterpolation.Interpolate;
+            rb.collisionDetectionMode = CollisionDetectionMode.ContinuousSpeculative;
+
+            float length = Mathf.Max(size.x, size.y, size.z);
+            fish.speed = Mathf.Clamp(p.move_speed, 0.25f, 4f);
+            fish.animationSpeed = p.animation_speed;
+            fish.turnRate = Mathf.Clamp(120f / (1f + length), 10f, 90f);
+            fish.onSeabed = p.seabed_bound;
+            fish.minDepth = Mathf.Max(1.5f, length * 0.6f);
+
+            root.transform.localScale = oldRootScale;
+            if (fishLayer > 0) SetLayer(root, fishLayer);
+            GameObject prefab = PrefabUtility.SaveAsPrefabAsset(root, PrefabFolder + "/" + p.name + ".prefab");
+            return new Species { preset = p, prefab = prefab, size = size };
+        }
+        finally
+        {
+            Object.DestroyImmediate(root);
+        }
+    }
+
+    static Material MakeMaterial(Preset p, string folder, Shader shader, Mesh mesh)
+    {
+        string path = MaterialFolder + "/" + p.name + ".mat";
+        var mat = AssetDatabase.LoadAssetAtPath<Material>(path);
+        if (mat == null) { mat = new Material(shader); AssetDatabase.CreateAsset(mat, path); }
+        mat.shader = shader;
+
+        SetTexture(mat, "_BaseColor", folder + "/base_color.png", false);
+        SetTexture(mat, "_Normal", folder + "/normal.png", true);
+        SetTexture(mat, "_Metallic", folder + "/metallic.png", false);
+        SetTexture(mat, "_Roughness", folder + "/roughness.png", false);
+        SetTexture(mat, "_Emission", folder + "/emission.png", false);
+
+        // The swim animation: the same numbers OceanViz uses for this species.
+        mat.SetFloat("_AnimationSpeed", p.animation_speed);
+        mat.SetFloat("_SineWavelength", p.sine_wavelength);
+        mat.SetVector("_SineDeformationAmplitude", V(p.sine_deformation_amplitude));
+        mat.SetFloat("_Secondary1AnimationAmplitude", p.secondary_1_animation_amplitude);
+        mat.SetFloat("_InvertSecondary1Animation", p.invert_secondary_1_animation);
+        mat.SetVector("_Secondary2AnimationAmplitude", V(p.secondary_2_animation_amplitude));
+        mat.SetFloat("_InvertSecondary2Animation", p.invert_secondary_2_animation);
+        mat.SetVector("_SideToSideAmplitude", V(p.side_to_side_amplitude));
+        mat.SetVector("_YawAmplitude", V(p.yaw_amplitude));
+        mat.SetVector("_RollingSpineAmplitude", V(p.rolling_spine_amplitude));
+        mat.SetFloat("_PositiveYClip", p.positive_y_clip);
+        mat.SetFloat("_NegativeYClip", p.negative_y_clip);
+        mat.SetFloat("_MeshZMin", mesh.bounds.min.z);   // head and tail of the mesh
+        mat.SetFloat("_MeshZMax", mesh.bounds.max.z);
+        mat.SetVector("_CurrentVector", Vector4.zero);
+        // OceanViz can split the screen into several views; The Meg has one, so the fish show everywhere on screen.
+        mat.SetVector("_ScreenDisplayStart", new Vector4(-1f, 0f, 0f, 0f));
+        mat.SetVector("_ScreenDisplayEnd", new Vector4(2f, 0f, 0f, 0f));
+        mat.SetVector("_ViewScaleMultipliers", Vector4.one);
+        mat.SetFloat("_ViewScaleBlendWidth", 0.035f);
+        EditorUtility.SetDirty(mat);
+        return mat;
+    }
+
+    static void SetTexture(Material mat, string property, string path, bool normalMap)
+    {
+        if (!File.Exists(path)) return;
+        if (normalMap && AssetImporter.GetAtPath(path) is TextureImporter importer && importer.textureType != TextureImporterType.NormalMap)
+        {
+            importer.textureType = TextureImporterType.NormalMap;
+            importer.SaveAndReimport();
+        }
+        mat.SetTexture(property, AssetDatabase.LoadAssetAtPath<Texture2D>(path));
+    }
+
+    static Vector4 V(V3 v) => v == null ? Vector4.zero : new Vector4(v.x, v.y, v.z, 0f);
+
+    // ---------------------------------------------------------------- 3: put them in the ocean
+    // How many fish: set in Tools > OceanViz Fish > Fish Amount (saved in Assets/OceanVizFish/FishAmount.json).
+    // 1 = the numbers in the list below. 4 = four times as many schools / lone animals, spread over the ocean.
+    internal const string AmountFile = RootFolder + "/FishAmount.json";
+    [Serializable] internal class AmountSettings { public float amount = 1f; }
+
+    internal static float LoadAmount()
+    {
+        if (!File.Exists(AmountFile)) return 1f;
+        var a = JsonUtility.FromJson<AmountSettings>(File.ReadAllText(AmountFile));
+        return a != null && a.amount > 0f ? a.amount : 1f;
+    }
+
+    internal static void SaveAmount(float amount)
+    {
+        File.WriteAllText(AmountFile, JsonUtility.ToJson(new AmountSettings { amount = amount }, true));
+        AssetDatabase.ImportAsset(AmountFile);
+    }
+
+    // Species that always come in exactly the number listed (the Fish Amount does not change them).
+    internal static readonly string[] FixedCount = { "Megalodon" };
+
+    /// <summary>Groups and group size for a species at this Fish Amount.</summary>
+    internal static void Population(string species, int groups, int size, float amount, out int outGroups, out int outSize)
+    {
+        outGroups = groups; outSize = size;
+        if (Array.IndexOf(FixedCount, species) >= 0) return;
+        if (amount >= 1f)
+            outGroups = Mathf.Max(1, Mathf.RoundToInt(groups * amount));   // more schools, spread over the bigger ocean
+        else if (size > 1)
+            outSize = Mathf.Max(2, Mathf.RoundToInt(size * amount));       // fewer: smaller schools...
+        else
+            outGroups = Mathf.Max(1, Mathf.RoundToInt(groups * amount));   // ...and fewer lone animals
+    }
+
+    /// <summary>About how many animals the tool will place at this Fish Amount.</summary>
+    internal static int EstimateCount(float amount)
+    {
+        int total = 0;
+        foreach (var kv in Lives)
+        {
+            Population(kv.Key, kv.Value.groups, kv.Value.size, amount, out int g, out int n);
+            total += g * n;
+        }
+        return total;
+    }
+    const int LayoutSeed = 2026;        // change this number for a different random layout
+
+    // Where each species lives in the real ocean (approximate typical depths, metres), whether it keeps close to the
+    // seabed, and how many groups of how many animals to add. A group of 1 is a lone animal.
+    struct Life
+    {
+        public float minDepth, maxDepth;
+        public bool bottom;
+        public int groups, size;
+        public Life(float minDepth, float maxDepth, bool bottom, int groups, int size)
+        {
+            this.minDepth = minDepth; this.maxDepth = maxDepth; this.bottom = bottom; this.groups = groups; this.size = size;
+        }
+    }
+
+    static readonly Dictionary<string, Life> Lives = new Dictionary<string, Life>
+    {
+        //                                         min m   max m  bottom  groups  size
+        { "European Anchovy",          new Life(    0,    150, false,      3,    30) },
+        { "European Pilchard",         new Life(    0,    100, false,      3,    30) },
+        { "Damselfish",                new Life(    0,     50, true,       3,    20) },
+        { "Mediterranean Parrotfish",  new Life(    0,     50, true,       3,    12) },
+        { "Red Mullet",                new Life(   10,    300, true,       3,    15) },
+        { "Sea Bass",                  new Life(    0,    100, false,      2,    15) },
+        { "Common Dentex",             new Life(   15,    200, true,       2,    12) },
+        { "Cod",                       new Life(   20,    600, true,       2,    15) },
+        { "European Hake",             new Life(   70,   1000, false,      2,    15) },
+        { "Atlantic Bonito",           new Life(    0,    200, false,      2,    20) },
+        { "Little Tunny",              new Life(    0,    150, false,      2,    20) },
+        { "Mahi Mahi",                 new Life(    0,     85, false,      2,     8) },
+        { "Grouper",                   new Life(   10,    300, true,       3,     3) },
+        { "European Squid",            new Life(    0,    500, false,      2,     8) },
+        { "Common Cuttlefish",         new Life(    0,    200, true,       4,     1) },
+        { "Common Octopus",            new Life(    0,    200, true,       3,     1) },
+        { "Green Crab",                new Life(    0,     60, true,       6,     1) },
+        { "Dungon",                    new Life(    0,     40, true,       2,     1) },
+        { "Common Bottlenose Dolphin", new Life(    0,    200, false,      2,     5) },
+        { "Common Dolphin",            new Life(    0,    200, false,      2,     8) },
+        { "Striped Dolphin",           new Life(    0,    300, false,      2,     8) },
+        { "Monk Seal",                 new Life(    0,    250, false,      2,     1) },
+        { "Loggerhead Sea Turtle",     new Life(    0,    200, false,      3,     1) },
+        { "Manta Ray",                 new Life(    0,    400, false,      3,     1) },
+        { "Atlantic Blue Marlin",      new Life(    0,    200, false,      3,     1) },
+        { "Atlantic Sailfish",         new Life(    0,    200, false,      3,     1) },
+        { "Swordfish",                 new Life(    0,    800, false,      3,     1) },
+        { "Ocean Sunfish",             new Life(    0,    600, false,      3,     1) },
+        { "Blue Shark",                new Life(    0,    400, false,      3,     1) },
+        { "Shortfin Mako",             new Life(    0,    500, false,      2,     1) },
+        { "Thresher Shark",            new Life(    0,    500, false,      2,     1) },
+        { "Great White Shark",         new Life(    0,    500, false,      2,     1) },
+        { "Whale Shark",               new Life(    0,    300, false,      2,     1) },
+        { "Fin Whale",                 new Life(    0,    400, false,      1,     1) },
+        { "Myctophids",                new Life(  200,   1500, false,      3,    30) },   // lanternfish: the twilight zone
+        { "Megalodon",                 new Life( 1000,  11000, false,      2,     1) },   // The Meg: two of them, deep, below the thermocline
+    };
+
+    static Life LifeOf(Preset p)
+    {
+        if (Lives.TryGetValue(p.name, out Life life)) return life;
+        bool school = p.Has("schooling");
+        return new Life(0f, 200f, p.seabed_bound, 2, school ? 12 : 1);   // a species not in the list above
+    }
+
+    static int PlaceAll(List<Species> list, Dictionary<string, float> sizes)
+    {
+        float amount = LoadAmount();
+        GameObject old = GameObject.Find(SceneRootName);
+        if (old != null) Undo.DestroyObjectImmediate(old);
+        var root = new GameObject(SceneRootName);
+        Undo.RegisterCreatedObjectUndo(root, "Add OceanViz Fish");
+
+        var rng = new System.Random(LayoutSeed);
+        int placed = 0;
+        for (int i = 0; i < list.Count; i++)
+        {
+            Species s = list[i];
+            Preset p = s.preset;
+            EditorUtility.DisplayProgressBar("OceanViz Fish", "Placing " + p.name, (float)i / list.Count);
+
+            Life life = LifeOf(p);
+            Population(p.name, life.groups, life.size, amount, out int groups, out int size);
+
+            // Your size for this species (from the scene before, or FishSizes.json) times the prefab's own size.
+            float baseScale = sizes.TryGetValue(p.name, out float saved) ? saved : 1f;
+            float prefabScale = s.prefab.transform.localScale.x;
+            Vector3 bodySize = s.size * prefabScale * baseScale;
+            float half = Mathf.Max(bodySize.x, bodySize.y, bodySize.z) * 0.5f;
+            float spacing = Mathf.Clamp(half * 2.5f, 0.3f, 6f);                                   // about a body length apart
+            float spread = size > 1 ? Mathf.Clamp(spacing * Mathf.Sqrt(size) * 1.2f, 1.5f, 15f) : 0f;
+            float top = Mathf.Min(OceanVizWorld.WorldY(life.minDepth), OceanVizWorld.SurfaceY - 2f - half);
+            float bottom = Mathf.Min(top - 1f, OceanVizWorld.WorldY(life.maxDepth));
+            bool crawler = p.seabed_bound;
+            float speed = Mathf.Clamp(p.move_speed, 0.25f, 4f);
+
+            for (int g = 0; g < groups; g++)
+            {
+                if (!FindSpot(life.bottom, crawler, top, bottom, half + spread + 1f, bodySize, rng, out Vector3 centre))
+                {
+                    Debug.LogWarning($"[OceanViz Fish] No room found for a group of {p.name}.");
+                    continue;
+                }
+
+                var group = new GameObject(size > 1 ? $"{p.name} school {g + 1}" : $"{p.name} {g + 1}");
+                group.transform.SetParent(root.transform, false);
+                group.transform.position = centre;
+                var school = group.AddComponent<OceanVizSchool>();
+                school.minRealDepth = life.minDepth;
+                school.maxRealDepth = life.maxDepth;
+                school.nearBottom = life.bottom;
+                school.heightAboveBottom = crawler ? Vector2.zero : new Vector2(0.5f + half, 3f + half * 2f);
+                school.spacing = spacing;
+                school.legLength = new Vector2(Mathf.Clamp(speed * 20f, 8f, 30f), Mathf.Clamp(speed * 60f, 25f, 100f));
+                if (p.name == "Megalodon") group.AddComponent<MegalodonChase>();   // hunts the submarine's lights (Step 8)
+
+                float yaw = R(rng, 0f, 360f);   // a school all faces the same way
+                for (int n = 0; n < size; n++)
+                {
+                    Vector3 pos = centre;
+                    if (n > 0 && !FindSpotNear(centre, spread, crawler, half, bodySize, rng, out pos)) continue;
+                    var fish = (GameObject)PrefabUtility.InstantiatePrefab(s.prefab, group.transform);
+                    fish.transform.SetPositionAndRotation(pos, Quaternion.Euler(0f, yaw + R(rng, -15f, 15f), 0f));
+                    float scale = prefabScale * baseScale * R(rng, 0.85f, 1.15f);
+                    fish.transform.localScale = Vector3.one * scale;
+                    var ovf = fish.GetComponent<OceanVizFish>();
+                    if (ovf != null) ovf.placedScale = scale;
+                    placed++;
+                }
+            }
+        }
+        return placed;
+    }
+
+    // A random place anywhere in the ocean at this species' depth: open water for swimmers, the seabed for bottom dwellers.
+    static bool FindSpot(bool bottomDweller, bool crawler, float top, float bottom, float margin, Vector3 size, System.Random rng, out Vector3 p)
+    {
+        float half = Mathf.Max(size.x, size.y, size.z) * 0.5f;
+        for (int attempt = 0; attempt < 3000; attempt++)
+        {
+            if (bottomDweller)
+            {
+                // the seabed is in the kelp garden (the Blue Hole is a shaft with its floor 420 m down)
+                float S = AbyssalGarden.Layout.Scale;   // the Abyssal world's World Scale
+                float x = R(rng, -90f, 90f) * S, z = R(rng, -110f, 140f) * S;
+                if (!OceanVizWorld.FloorBelow(x, z, top, bottom, out float floor)) continue;
+                float height = crawler ? size.y * 0.5f + 0.3f : R(rng, 0.5f + half, 3f + half * 2f);
+                p = new Vector3(x, Mathf.Min(floor + height, top), z);
+                if (crawler || OceanVizWorld.IsOpenWater(p, Mathf.Min(margin, half + 1.5f))) return true;
+            }
+            else
+            {
+                // the whole scene: kelp garden, the passage east and the Blue Hole
+                float S = AbyssalGarden.Layout.Scale;
+                p = new Vector3(R(rng, -170f, 470f) * S, R(rng, bottom, top), R(rng, -170f, 190f) * S);
+                if (OceanVizWorld.IsOpenWater(p, margin)) return true;
+            }
+        }
+        p = Vector3.zero;
+        return false;
+    }
+
+    // A place for one more fish of a school, close to the school's centre.
+    static bool FindSpotNear(Vector3 centre, float spread, bool crawler, float half, Vector3 size, System.Random rng, out Vector3 p)
+    {
+        for (int attempt = 0; attempt < 40; attempt++)
+        {
+            p = centre + new Vector3(R(rng, -spread, spread), R(rng, -spread, spread) * 0.4f, R(rng, -spread, spread));
+            if (crawler)
+            {
+                if (!OceanVizWorld.FloorBelow(p.x, p.z, centre.y + 3f, centre.y - 10f, out float floor)) continue;
+                p.y = floor + size.y * 0.5f + 0.3f;
+                return true;
+            }
+            if (OceanVizWorld.IsOpenWater(p, half + 0.5f)) return true;
+        }
+        p = centre;
+        return false;
+    }
+
+    // ---------------------------------------------------------------- remembering your sizes
+    const string SizeFile = RootFolder + "/FishSizes.json";
+    [Serializable] class SizeEntry { public string species; public float scale = 1f; }
+    [Serializable] class SizeList { public List<SizeEntry> items = new List<SizeEntry>(); }
+
+    static Dictionary<string, float> LoadSizes()
+    {
+        var sizes = new Dictionary<string, float>();
+        if (!File.Exists(SizeFile)) return sizes;
+        SizeList list = JsonUtility.FromJson<SizeList>(File.ReadAllText(SizeFile));
+        if (list != null && list.items != null)
+            foreach (SizeEntry e in list.items)
+                if (!string.IsNullOrEmpty(e.species) && e.scale > 0f) sizes[e.species] = e.scale;
+        return sizes;
+    }
+
+    static void SaveSizes(Dictionary<string, float> sizes)
+    {
+        var list = new SizeList();
+        foreach (var kv in sizes.OrderBy(k => k.Key)) list.items.Add(new SizeEntry { species = kv.Key, scale = kv.Value });
+        File.WriteAllText(SizeFile, JsonUtility.ToJson(list, true));
+        AssetDatabase.ImportAsset(SizeFile);
+    }
+
+    /// <summary>
+    /// Looks at the fish now in the scene: if you resized a species (its fish, or their school object),
+    /// that species' size is updated in 'sizes'.
+    /// </summary>
+    static void RememberSceneSizes(Dictionary<string, float> sizes)
+    {
+        GameObject root = GameObject.Find(SceneRootName);
+        if (root == null) return;
+
+        var changes = new Dictionary<string, List<float>>();   // species -> how much each fish was resized
+        var oldFish = new Dictionary<string, List<float>>();   // fish placed before this tool remembered sizes
+        foreach (OceanVizFish fish in root.GetComponentsInChildren<OceanVizFish>(true))
+        {
+            GameObject source = PrefabUtility.GetCorrespondingObjectFromSource(fish.gameObject);
+            string species = source != null ? source.name : fish.name;
+            float prefabScale = source != null ? Mathf.Max(0.0001f, source.transform.localScale.x) : 1f;
+            float now = fish.transform.lossyScale.x;
+            if (fish.placedScale > 0f) Add(changes, species, now / fish.placedScale);
+            else Add(oldFish, species, now / prefabScale);
+        }
+
+        foreach (var kv in changes)
+        {
+            float change = Median(kv.Value);
+            if (Mathf.Abs(change - 1f) < 0.01f) continue;   // not resized
+            float before = sizes.TryGetValue(kv.Key, out float b) ? b : 1f;
+            sizes[kv.Key] = before * change;
+            Debug.Log($"[OceanViz Fish] {kv.Key}: keeping your size (x{sizes[kv.Key]:0.##}).");
+        }
+        foreach (var kv in oldFish)
+        {
+            // The tool used to give each fish a random 0.85-1.15: only a clear difference means you resized it.
+            float size = Median(kv.Value);
+            if (changes.ContainsKey(kv.Key) || Mathf.Abs(size - 1f) < 0.12f) continue;
+            sizes[kv.Key] = size;
+            Debug.Log($"[OceanViz Fish] {kv.Key}: keeping your size (x{size:0.##}).");
+        }
+    }
+
+    static void Add(Dictionary<string, List<float>> d, string key, float value)
+    {
+        if (!d.TryGetValue(key, out List<float> list)) d[key] = list = new List<float>();
+        list.Add(value);
+    }
+
+    static float Median(List<float> values)
+    {
+        values.Sort();
+        return values[values.Count / 2];
+    }
+
+    // ---------------------------------------------------------------- helpers
+    static float R(System.Random rng, float a, float b) => a + (float)rng.NextDouble() * (b - a);
+
+    static Bounds RendererBounds(GameObject go)
+    {
+        Renderer[] rs = go.GetComponentsInChildren<Renderer>(true);
+        if (rs.Length == 0) return new Bounds(Vector3.zero, Vector3.zero);
+        Bounds b = rs[0].bounds;
+        for (int i = 1; i < rs.Length; i++) b.Encapsulate(rs[i].bounds);
+        return b;
+    }
+
+    static AnimationClip LongestClip(string path)
+    {
+        AnimationClip best = null;
+        foreach (Object o in AssetDatabase.LoadAllAssetsAtPath(path))
+            if (o is AnimationClip c && !c.legacy && !c.name.StartsWith("__preview__") && (best == null || c.length > best.length))
+                best = c;
+        return best;
+    }
+
+    static void SetLayer(GameObject go, int layer)
+    {
+        go.layer = layer;
+        foreach (Transform child in go.transform) SetLayer(child.gameObject, layer);
+    }
+
+    // Adds a "Fish" layer in the first free slot (Project Settings > Tags and Layers), so fish can ignore each other.
+    static int CreateLayer(string name)
+    {
+        int layer = LayerMask.NameToLayer(name);
+        if (layer >= 0) return layer;
+        var tagManager = new SerializedObject(AssetDatabase.LoadAllAssetsAtPath("ProjectSettings/TagManager.asset")[0]);
+        SerializedProperty layers = tagManager.FindProperty("layers");
+        for (int i = 8; i < layers.arraySize; i++)
+        {
+            SerializedProperty slot = layers.GetArrayElementAtIndex(i);
+            if (!string.IsNullOrEmpty(slot.stringValue)) continue;
+            slot.stringValue = name;
+            tagManager.ApplyModifiedProperties();
+            return i;
+        }
+        Debug.LogWarning("[OceanViz Fish] No free layer for 'Fish'. The fish use the Default layer.");
+        return 0;
+    }
+
+    static void CreateFolder(string path)
+    {
+        if (AssetDatabase.IsValidFolder(path)) return;
+        string parent = Path.GetDirectoryName(path).Replace('\\', '/');
+        CreateFolder(parent);
+        AssetDatabase.CreateFolder(parent, Path.GetFileName(path));
+    }
+}

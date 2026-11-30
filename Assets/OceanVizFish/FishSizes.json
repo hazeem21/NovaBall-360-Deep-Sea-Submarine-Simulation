@@ -1,0 +1,32 @@
+{
+    "items": [
+        {
+            "species": "Dungon",
+            "scale": 1.5896602869033814
+        },
+        {
+            "species": "Fin Whale",
+            "scale": 2.6763908863067629
+        },
+        {
+            "species": "Great White Shark",
+            "scale": 2.138211965560913
+        },
+        {
+            "species": "Megalodon",
+            "scale": 9.528154373168946
+        },
+        {
+            "species": "Striped Dolphin",
+            "scale": 1.3167082071304322
+        },
+        {
+            "species": "Thresher Shark",
+            "scale": 2.0576000213623049
+        },
+        {
+            "species": "Whale Shark",
+            "scale": 1.99857759475708
+        }
+    ]
+}
