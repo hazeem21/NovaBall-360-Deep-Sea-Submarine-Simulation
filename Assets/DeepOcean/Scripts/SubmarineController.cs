@@ -137,6 +137,7 @@ public class SubmarineController : MonoBehaviour
     [SerializeField] Vector3 currentAngles;     // pitch, yaw, roll as Unity shows them
     [SerializeField] float depthMetres;
     [SerializeField] bool boosting;
+    [SerializeField, Range(0f, 1f)] float boostAmount;   // 0 = normal speed, 1 = full boost (the joystick lever gives anything between)
     [SerializeField] bool floatingOnSurface;
     [SerializeField] bool touchingRock;
 
@@ -300,15 +301,48 @@ public class SubmarineController : MonoBehaviour
         xrGripDown   = new InputAction("XR Thrust Down", InputActionType.Button, "<XRController>{LeftHand}/{GripButton}");
         xrLevel      = new InputAction("XR Level Out",   InputActionType.Button, "<XRController>{LeftHand}/{SecondaryButton}");
         foreach (var a in XrActions()) a.Enable();
+        EnableJoystick();
     }
 
     void OnDisable()
     {
         foreach (var a in XrActions()) a?.Dispose();
         xrLeftStick = xrRightStick = xrBoost = xrLights = xrGripUp = xrGripDown = xrLevel = xrFloods = null;
+        DisableJoystick();
     }
 
     InputAction[] XrActions() => new[] { xrLeftStick, xrRightStick, xrBoost, xrLights, xrGripUp, xrGripDown, xrLevel, xrFloods };
+
+    // ---------------------------------------------------------------------------------
+    // Flight joystick (Logitech Extreme 3D Pro, as in the Nova Controller Test project; any other joystick works
+    // through the generic <Joystick> bindings):
+    //   stick forward/back = pitch (forward = nose down), stick left/right = roll,
+    //   hat up/down = forward/back, hat left/right and stick twist = turn,
+    //   throttle lever = boost (centre or "-" = none, full "+" = full boost), trigger = sonar ping (SubmarineSonar).
+    InputAction joyPitch, joyRoll, joyHat, joyTwist, joyThrottle;
+
+    void EnableJoystick()
+    {
+        joyPitch = new InputAction("Joystick Pitch", InputActionType.Value, processors: "axisDeadzone");
+        joyPitch.AddBinding("<HID::Logitech Logitech Extreme 3D>/stick/y"); joyPitch.AddBinding("<Joystick>/stick/y");
+        joyRoll = new InputAction("Joystick Roll", InputActionType.Value, processors: "axisDeadzone");
+        joyRoll.AddBinding("<HID::Logitech Logitech Extreme 3D>/stick/x"); joyRoll.AddBinding("<Joystick>/stick/x");
+        joyHat = new InputAction("Joystick Hat", InputActionType.Value, expectedControlType: "Vector2");
+        joyHat.AddBinding("<HID::Logitech Logitech Extreme 3D>/hat"); joyHat.AddBinding("<Joystick>/hat");
+        joyTwist = new InputAction("Joystick Twist", InputActionType.Value, processors: "axisDeadzone");
+        joyTwist.AddBinding("<HID::Logitech Logitech Extreme 3D>/twist"); joyTwist.AddBinding("<Joystick>/twist");
+        joyThrottle = new InputAction("Joystick Throttle", InputActionType.Value);
+        joyThrottle.AddBinding("<HID::Logitech Logitech Extreme 3D>/slider").WithProcessor("Invert");   // + end of the lever = +1
+        foreach (var a in JoyActions()) a.Enable();
+    }
+
+    void DisableJoystick()
+    {
+        foreach (var a in JoyActions()) a?.Dispose();
+        joyPitch = joyRoll = joyHat = joyTwist = joyThrottle = null;
+    }
+
+    InputAction[] JoyActions() => new[] { joyPitch, joyRoll, joyHat, joyTwist, joyThrottle };
 
     void Update()
     {
@@ -395,6 +429,18 @@ public class SubmarineController : MonoBehaviour
             toggleLights |= xrLights.WasPressedThisFrame();
         }
 
+        // Flight joystick
+        float leverBoost = 0f;
+        if (joyPitch != null)
+        {
+            rightY += joyPitch.ReadValue<float>();      // stick forward = nose down (like the arrow keys / right stick)
+            rightX += joyRoll.ReadValue<float>();       // stick right = roll right
+            Vector2 hat = joyHat.ReadValue<Vector2>();
+            throttleInput += hat.y;                     // hat up = forward, down = back
+            turnInput += hat.x + joyTwist.ReadValue<float>();   // hat left/right or twist = turn
+            leverBoost = Mathf.Max(0f, joyThrottle.ReadValue<float>());   // only the "+" half boosts
+        }
+
         Gamepad pad = Gamepad.current;
         if (pad != null)
         {
@@ -424,6 +470,8 @@ public class SubmarineController : MonoBehaviour
 
         throttleInput = Mathf.Clamp(throttleInput, -1f, 1f);
         turnInput = Mathf.Clamp(turnInput, -1f, 1f);
+        boostAmount = boosting ? 1f : Mathf.Clamp01(leverBoost);
+        boosting = boostAmount > 0.01f;
         verticalInput = Mathf.Clamp(verticalInput, -1f, 1f);
         pitchInput = Mathf.Clamp(pitchInput, -1f, 1f);
         rollInput = Mathf.Clamp(rollInput, -1f, 1f);
@@ -474,7 +522,7 @@ public class SubmarineController : MonoBehaviour
     /// <summary>Full 6-direction flight: rotate around the submarine's own axes, move along its own axes.</summary>
     void FlyFree360(float dt)
     {
-        float boost = boosting ? boostMultiplier : 1f;
+        float boost = Mathf.Lerp(1f, boostMultiplier, boostAmount);   // keys/buttons: full boost; joystick lever: any amount
 
         // ---- Rotation rates (smooth start/stop) ----
         // Unity: +X = nose down, +Y = turn right, +Z = roll LEFT  (so roll right = negative Z).
@@ -523,7 +571,7 @@ public class SubmarineController : MonoBehaviour
     /// <summary>Stable flight: always upright, small automatic tilt only.</summary>
     void FlyGentle(float dt)
     {
-        float boost = boosting ? boostMultiplier : 1f;
+        float boost = Mathf.Lerp(1f, boostMultiplier, boostAmount);   // keys/buttons: full boost; joystick lever: any amount
 
         // Work in a "flat" frame that only follows the heading (yaw), so tilting never changes the direction of travel.
         Quaternion heading = Quaternion.Euler(0f, yaw, 0f);

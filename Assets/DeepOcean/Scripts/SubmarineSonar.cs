@@ -101,6 +101,8 @@ public class SubmarineSonar : MonoBehaviour
         pingAction.AddBinding("<Keyboard>/p");
         pingAction.AddBinding("<Gamepad>/buttonEast");
         pingAction.AddBinding("<XRController>{LeftHand}/{TriggerButton}");
+        pingAction.AddBinding("<HID::Logitech Logitech Extreme 3D>/trigger");   // flight joystick trigger
+        pingAction.AddBinding("<Joystick>/trigger");
         pingAction.Enable();
 
         Debug.Log($"[SubmarineSonar] Ready ({waveMode}). Ping: Tab or P | gamepad B | Quest left trigger. " +
@@ -176,9 +178,13 @@ public class SubmarineSonar : MonoBehaviour
         AnimateWave();
     }
 
+    /// <summary>Raised on every ping (position, range), e.g. for the live sonar screen (SonarDisplay).</summary>
+    public static event System.Action<Vector3, float> Pinged;
+
     /// <summary>Send one sonar ping.</summary>
     public void Ping()
     {
+        Pinged?.Invoke(transform.position, maxSonarRange);
         pingTimer = 0f;
         waveRadius = Mathf.Max(0.1f, minSonarRange);   // the sphere comes out of the submarine at 1 m
         expanding = true;
