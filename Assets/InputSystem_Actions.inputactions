@@ -40,7 +40,7 @@
                     "name": "Interact",
                     "type": "Button",
                     "id": "852140f2-7766-474d-8707-702459ba45f3",
-                    "expectedControlType": "Button",
+                    "expectedControlType": "",
                     "processors": "",
                     "interactions": "Hold",
                     "initialStateCheck": false,
@@ -50,7 +50,7 @@
                     "name": "Crouch",
                     "type": "Button",
                     "id": "27c5f898-bc57-4ee1-8800-db469aca5fe3",
-                    "expectedControlType": "Button",
+                    "expectedControlType": "",
                     "processors": "",
                     "interactions": "",
                     "initialStateCheck": false,
@@ -1006,119 +1006,6 @@
                     "processors": "",
                     "groups": "XR",
                     "action": "TrackedDeviceOrientation",
-                    "isComposite": false,
-                    "isPartOfComposite": false
-                }
-            ]
-        },
-        {
-            "name": "Submarine",
-            "id": "eafc3f32-60cc-4600-ba6c-b69bee93575b",
-            "actions": [
-                {
-                    "name": "Pitch",
-                    "type": "Value",
-                    "id": "69ff8c86-9378-404b-ac80-802411eb63cd",
-                    "expectedControlType": "Axis",
-                    "processors": "",
-                    "interactions": "",
-                    "initialStateCheck": true,
-                    "priority": 0
-                },
-                {
-                    "name": "Throttle",
-                    "type": "Value",
-                    "id": "6a060444-20be-4545-a228-d4905a0c1b52",
-                    "expectedControlType": "Axis",
-                    "processors": "",
-                    "interactions": "",
-                    "initialStateCheck": true,
-                    "priority": 0
-                },
-                {
-                    "name": "Move",
-                    "type": "Value",
-                    "id": "d98ea71e-4c23-4ec6-87da-816362228bb8",
-                    "expectedControlType": "Vector2",
-                    "processors": "",
-                    "interactions": "",
-                    "initialStateCheck": true,
-                    "priority": 0
-                },
-                {
-                    "name": "Scan",
-                    "type": "Button",
-                    "id": "edceec0d-50ec-4568-bea8-b3870206ffac",
-                    "expectedControlType": "",
-                    "processors": "",
-                    "interactions": "",
-                    "initialStateCheck": false,
-                    "priority": 0
-                },
-                {
-                    "name": "Roll",
-                    "type": "Value",
-                    "id": "1e58e0e1-9827-4b16-a35d-bac4c683de11",
-                    "expectedControlType": "Axis",
-                    "processors": "",
-                    "interactions": "",
-                    "initialStateCheck": true,
-                    "priority": 0
-                }
-            ],
-            "bindings": [
-                {
-                    "name": "",
-                    "id": "1f8faff0-4702-492a-8a53-796f4c7519d2",
-                    "path": "<HID::Logitech Logitech Extreme 3D>/stick/y",
-                    "interactions": "",
-                    "processors": "",
-                    "groups": ";Joystick",
-                    "action": "Pitch",
-                    "isComposite": false,
-                    "isPartOfComposite": false
-                },
-                {
-                    "name": "",
-                    "id": "3eb860f7-d325-4f9a-ad32-e27a14b80f3b",
-                    "path": "<HID::Logitech Logitech Extreme 3D>/slider",
-                    "interactions": "",
-                    "processors": "Invert",
-                    "groups": ";Joystick",
-                    "action": "Throttle",
-                    "isComposite": false,
-                    "isPartOfComposite": false
-                },
-                {
-                    "name": "",
-                    "id": "feec5052-7a5a-443a-be64-538fcb19b5a7",
-                    "path": "<HID::Logitech Logitech Extreme 3D>/hat",
-                    "interactions": "",
-                    "processors": "",
-                    "groups": "",
-                    "action": "Move",
-                    "isComposite": false,
-                    "isPartOfComposite": false
-                },
-                {
-                    "name": "",
-                    "id": "2c295d66-bfb9-4b3b-9a60-4c51b298174f",
-                    "path": "<HID::Logitech Logitech Extreme 3D>/trigger",
-                    "interactions": "",
-                    "processors": "",
-                    "groups": "",
-                    "action": "Scan",
-                    "isComposite": false,
-                    "isPartOfComposite": false
-                },
-                {
-                    "name": "",
-                    "id": "4accd606-8894-4036-b0fd-0eac0dad9afd",
-                    "path": "<HID::Logitech Logitech Extreme 3D>/stick/x",
-                    "interactions": "",
-                    "processors": "",
-                    "groups": "",
-                    "action": "Roll",
                     "isComposite": false,
                     "isPartOfComposite": false
                 }

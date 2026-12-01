@@ -2,7 +2,8 @@ using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>
-/// Green sonar screen on the LEFT cockpit panel (world space, so it works in VR).
+/// Green sonar screen on a cockpit panel (world space, so it works in VR). Where it sits is set by Panel Offset
+/// (The Meg: the right cockpit screen, via Tools > Deep Ocean > Add Live Sonar Screen).
 ///
 /// Two ways of "seeing", like a real submarine:
 ///  PASSIVE (always on, silent): the sweep turns and LISTENS. Creatures that are moving make noise and show
@@ -75,8 +76,12 @@ public class SonarDisplay : MonoBehaviour
     readonly List<PendingEcho> pending = new List<PendingEcho>();
     float pingStartTime = -1f;
 
-    void OnEnable() { SubmarineLightAndSonar.OnPing += OnPing; }
-    void OnDisable() { SubmarineLightAndSonar.OnPing -= OnPing; }
+    // Pings come from SubmarineLightAndSonar (Nova Controller Test) or SubmarineSonar (The Meg).
+    void OnEnable() { SubmarineLightAndSonar.OnPing += OnPing; SubmarineSonar.Pinged += OnSubmarineSonarPing; }
+    void OnDisable() { SubmarineLightAndSonar.OnPing -= OnPing; SubmarineSonar.Pinged -= OnSubmarineSonarPing; }
+
+    // The Meg's sonar only detects up to its own range; the screen listens out to its full range.
+    void OnSubmarineSonarPing(Vector3 origin, float maxRange) => OnPing(origin, Mathf.Max(maxRange, range));
 
     void Start()
     {
@@ -90,6 +95,8 @@ public class SonarDisplay : MonoBehaviour
 
         var scan = GetComponent<SonarScanEffect>();
         if (scan != null) pingSpeed = scan.speed;
+        var subSonar = GetComponent<SubmarineSonar>();
+        if (subSonar != null) pingSpeed = subSonar.waveExpandSpeed;   // the screen's ring matches the wave in the water
 
         foreach (Transform t in GetComponentsInChildren<Transform>(true))
             if (t.name == eyeName) { eye = t; break; }

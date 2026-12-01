@@ -1,0 +1,203 @@
+// Terrain density on the GPU (> 0 inside rock), as the original did it: the garden is the original WGSL compute
+// shader, plus the Blue Hole, its ledges, the abyssal cavern and the hadal trench. Must match Density.cs.
+#pragma kernel Dens
+
+#define P 36   // samples per chunk side (32 voxels + 2 padding each side)
+#define N 32
+
+float4 _Grid;   // lattice origin xyz, voxel size
+uint4 _Counts;  // mesas, arches, holes, clears
+StructuredBuffer<float4> _Prims;
+float4 _BeachFrame;      // where "Beach_Environment" is: design-space origin (xy) + cos/sin of its yaw (zw)
+float4 _BeachPads[4];    // seabed clearings: x, z, floor y, radius (radius 0 = unused)
+StructuredBuffer<int4> _Chunks;
+RWStructuredBuffer<float> _Out;
+
+static const float PitX = 300., PitZ = 0., DeepY = -62., FloorY = -420., TrenchY = -560., TrenchHalfLen = 95.;
+
+float ss(float a, float b, float x) { float t = saturate((x - a) / (b - a)); return t * t * (3. - 2. * t); }
+float h31(float3 p) { float3 q = frac(p * float3(.1031, .1030, .0973)); q += dot(q, q.yzx + 33.33); return frac((q.x + q.y) * q.z); }
+float3 h33(float3 p) { float3 q = frac(p * float3(.1031, .1030, .0973)); q += dot(q, q.yxz + 33.33); return frac((q.xxy + q.yxx) * q.zyx); }
+float vn(float3 p)
+{
+    float3 i = floor(p), f = frac(p), u = f * f * (3. - 2. * f);
+    return lerp(lerp(lerp(h31(i), h31(i + float3(1., 0., 0.)), u.x), lerp(h31(i + float3(0., 1., 0.)), h31(i + float3(1., 1., 0.)), u.x), u.y),
+                lerp(lerp(h31(i + float3(0., 0., 1.)), h31(i + float3(1., 0., 1.)), u.x), lerp(h31(i + float3(0., 1., 1.)), h31(i + float3(1., 1., 1.)), u.x), u.y), u.z);
+}
+float fbm(float3 p, int n)
+{
+    float a = .5, s = 0.; float3 q = p;
+    for (int i = 0; i < n; i++) { s += a * vn(q); q = q * 2.03 + float3(17.1, 31.7, 5.3); a *= .5; }
+    return s / (1. - 2. * a);
+}
+float wor(float3 p)
+{
+    float3 i = floor(p), f = frac(p); float d = 9.;
+    for (int x = -1; x <= 1; x++) for (int y = -1; y <= 1; y++) for (int z = -1; z <= 1; z++)
+    {
+        float3 o = float3(x, y, z); float3 r = o + h33(i + o) - f; d = min(d, dot(r, r));
+    }
+    return sqrt(d);
+}
+float smax(float a, float b, float k) { float h = max(k - abs(a - b), 0.) / k; return max(a, b) + h * h * k * .25; }
+float smin(float a, float b, float k) { return -smax(-a, -b, k); }
+float seg2(float2 p, float2 a, float2 b) { float2 pa = p - a, ba = b - a; float h = clamp(dot(pa, ba) / max(dot(ba, ba), 1e-4), 0., 1.); return length(pa - ba * h); }
+float seg3(float3 p, float3 a, float3 b) { float3 pa = p - a, ba = b - a; float h = clamp(dot(pa, ba) / max(dot(ba, ba), 1e-4), 0., 1.); return length(pa - ba * h); }
+
+float below(float y, float y0, float w) { return ss(y0 + w, y0 - w, y); }
+float pitRadius(float y)
+{
+    float R = 98. + 14. * ss(-64., -46., y);
+    R -= 6. * below(y, -110., 2.5) + 14. * below(y, -160., 3.) + 7. * below(y, -230., 2.5) + 13. * below(y, -300., 3.);
+    return R + 52. * ss(-318., -418., y);
+}
+float trenchX(float z) { return PitX + 14. * sin(z * .022 + 1.3) + 5. * sin(z * .061); }
+float worldRadius(float2 p)
+{
+    float rg = length(p), rp = length(p - float2(PitX, PitZ)) + 22., rc = seg2(p, float2(130., 0.), float2(232., 0.)) + 126.;
+    return smin(smin(rg, rp, 30.), rc, 30.);
+}
+
+float trench(float3 p, float wx)
+{
+    float dp = abs(p.x - trenchX(p.z) + wx * 8.);
+    float fd = saturate((FloorY - p.y) / (FloorY - TrenchY));
+    float halfW = lerp(15., 6., fd) + 9. * ss(FloorY - 14., FloorY + 4., p.y);
+    float det = (.5 - wor(float3(p.x * .13 + 5., p.y * .13, p.z * .13))) * 3.5 + 1.5 * (abs(frac(p.y * .17 + wx) - .5) - .25);
+    float side = dp - halfW + det;
+    float bottom = (TrenchY + 3. * fbm(float3(p.x * .05, 2., p.z * .05), 2)) - p.y;
+    float ends = abs(p.z - PitZ) - (TrenchHalfLen - 22. * fd);
+    return max(max(side, bottom), ends);
+}
+
+float pit(float3 p)
+{
+    float2 dxz = p.xz - float2(PitX, PitZ);
+    float r0 = length(dxz);
+    if (r0 > 160.) return r0 - 138.;
+    float wx = fbm(float3(p.x * .018 + 3., p.y * .018, p.z * .018), 3) - .5;
+    float wz = fbm(float3(p.x * .018 + 19., p.y * .018 + 7., p.z * .018), 3) - .5;
+    float2 e = dxz + float2(wx, wz) * 22.;
+    float r = length(e) + 1e-3;
+    float R = pitRadius(p.y) + 10. * (fbm(float3(e.x / r * 2.2 + 40., p.y * .012, e.y / r * 2.2), 3) - .5);
+    float det = (.5 - wor(p * .09)) * 5. + (fbm(p * .21, 3) - .5) * 2.6 + 2. * (abs(frac(p.y * .11 + wx * 1.6) - .5) - .25);
+    float wall = r - R + det;
+    float fl = FloorY + 5. * (fbm(float3(p.x * .025, 4., p.z * .025), 3) - .5) + .6 * sin(p.x * .35 + sin(p.z * .1) * 2.);
+    float floorRock = fl - p.y;
+    if (p.y < FloorY + 20.) floorRock = min(floorRock, trench(p, wx));
+    return smax(wall, floorRock, 6.);
+}
+
+float garden(float3 p)
+{
+    float3 w = float3(fbm(p * .04 + 11., 3), fbm(p * .04 + 47., 3), fbm(p * .04 + 83., 3)) - .5;
+    float3 q = p + w * float3(15., 6., 15.);
+    float g0 = -45.5 + 7. * (fbm(float3(q.xz * .011, 3.), 4) - .5) + 1.6 * (fbm(float3(q.xz * .07, 9.), 3) - .5);
+    float tn = 3. * (fbm(float3(q.xz * .09, 2.), 3) - .5);
+    float dm = -1e3, de = 1e3;
+    uint k = 0;
+    for (uint i = 0; i < _Counts.x; i++)
+    {
+        float4 a = _Prims[k], b = _Prims[k + 1]; k += 2;
+        float yr = clamp((p.y - g0) / (b.y - g0), 0., 1.3);
+        float e = seg2(q.xz, a.xy, a.zw) - b.x;
+        e -= b.z * ss(.3, .92, yr) + 3. * (1. - yr) * (1. - yr) - b.w * ss(0., .5, yr) * (1. - ss(.5, 1., yr));
+        dm = smax(dm, smin(-e, b.y + tn - p.y, 3.), 2.5);
+        de = min(de, e);
+    }
+    float clr = 0.;
+    uint kc = (_Counts.x + _Counts.y + _Counts.z) * 2;
+    for (uint j = 0; j < _Counts.w; j++)
+    {
+        float4 a = _Prims[kc + j * 2], b = _Prims[kc + j * 2 + 1];
+        clr = max(clr, 1. - ss(0., b.y, seg2(q.xz, a.xy, a.zw) - b.x));
+    }
+    float rad = worldRadius(p.xz) + w.x * 14.;
+    float n = fbm(float3(q.xz * .0125, 1.7), 4);
+    float ring = ss(156., 172., rad);
+    float plat = max(ss(.5, .565, n) * (1. - clr), ring);
+    float th = g0 + plat * lerp(26. + 17. * fbm(float3(q.xz * .03, 5.), 2), 60., ring);
+    float d = smax(g0 + 4.5 * ss(10., 0., de) - p.y, dm, 3.);
+    d = smax(d, (th - p.y) * .7, 3.);
+    k = _Counts.x * 2;
+    for (uint ia = 0; ia < _Counts.y; ia++)
+    {
+        float4 a = _Prims[k], b = _Prims[k + 1]; k += 2;
+        float3 r = p + w * 3. - a.xyz;
+        float cs = cos(a.w), sn = sin(a.w);
+        r = float3(cs * r.x + sn * r.z, r.y / b.z, -sn * r.x + cs * r.z);
+        d = smax(d, b.y - length(float2(length(r.xy) - b.x, r.z)), 1.5);
+    }
+    float hg = p.y - g0;
+    float rk = lerp(.25, 1., ss(.5, 5., hg));
+    d += rk * ((.5 - wor(p * .17 + w * 2.)) * 3.4 + (.5 - wor(p * .41 + 7.)) * 1.3 + (fbm(p * .3, 3) - .5) * 2.2);
+    d += rk * 2.2 * (abs(frac(p.y * .21 + w.y * 2.2) - .5) - .25);
+    for (uint ih = 0; ih < _Counts.z; ih++)
+    {
+        float4 a = _Prims[k], b = _Prims[k + 1]; k += 2;
+        d = smin(d, seg3(p + w * 2., a.xyz, b.xyz) - a.w, 2.);
+    }
+    return d;
+}
+
+// ---- the tropical beach (exact copy of Layout.BeachShore / BeachHeight / BeachBlend / BeachGround in WorldLayout.cs).
+// beachShore / beachHeight / beachBlend are in the beach's own frame; beachLocal converts a design position to it.
+static const float BeachX0 = 412., BeachX1 = 452., BeachZC = 8., BeachHalfLen = 200.;
+float beachShore(float z, out float hm)
+{
+    float u = (z - BeachZC) / BeachHalfLen, au = min(abs(u), 1.);
+    hm = ss(.72, .98, abs(u));
+    return 562. + 30. * (1. - au * au) + 6. * sin(z * .031) + 3. * sin(z * .077 + 1.7) - hm * 155.;
+}
+float beachHeight(float x, float z)
+{
+    float hm;
+    float s = x - beachShore(z, hm);
+    if (s >= 0.)
+    {
+        float dune = fbm(float3(x * .035, 7., z * .035), 3) - .5;
+        float hills = .7 + .6 * fbm(float3(x * .012, 3., z * .012), 2);
+        return 2.4 * (1. - exp(-s / 30.)) + 1.6 * dune * ss(12., 40., s) + 10. * ss(55., 170., s) * hills + hm * 7. * ss(0., 30., s);
+    }
+    float d = -s;
+    float h = -(.045 * d + 5. * ss(30., 95., d) + 32. * ss(80., 165., d));
+    h += .6 * sin(d * .25 + z * .02) * ss(10., 40., d) * (1. - ss(60., 90., d));
+    h += .8 * (fbm(float3(x * .05, 11., z * .05), 2) - .5) * ss(5., 30., d);
+    return h;
+}
+float beachBlend(float3 p) { return ss(BeachX0, BeachX1, p.x + 8. * (fbm(float3(p.x * .02, 3., p.z * .02), 2) - .5)); }
+float2 beachLocal(float2 p)
+{
+    float2 d = p - _BeachFrame.xy;
+    return float2(_BeachFrame.z * d.x - _BeachFrame.w * d.y, _BeachFrame.w * d.x + _BeachFrame.z * d.y);
+}
+float beachGround(float2 p)
+{
+    float2 l = beachLocal(p);
+    float h = beachHeight(l.x, l.y);
+    for (int i = 0; i < 4; i++)
+    {
+        float4 c = _BeachPads[i];
+        if (c.w > 0.) h = lerp(h, min(h, c.z), ss(2. * c.w, c.w, length(p - c.xy)));
+    }
+    return h;
+}
+
+float dens(float3 p)
+{
+    if (p.y < DeepY) return pit(p);
+    float2 bl = beachLocal(p.xz);
+    float w = bl.x > BeachX0 - 6. ? beachBlend(float3(bl.x, p.y, bl.y)) : 0.;
+    float d = w >= 1. ? beachGround(p.xz) - p.y : garden(p);
+    if (w > 0. && w < 1.) d = lerp(d, beachGround(p.xz) - p.y, w);
+    return min(min(d, pit(p)), 3. - p.y);
+}
+
+[numthreads(4, 4, 4)]
+void Dens(uint3 id : SV_DispatchThreadID)
+{
+    uint c = id.z / P, lz = id.z - c * P;
+    int4 ch = _Chunks[c];
+    float3 g = float3(ch.x * N - 2 + (int)id.x, ch.y * N - 2 + (int)id.y, ch.z * N - 2 + (int)lz);
+    _Out[c * (P * P * P) + id.x + P * (id.y + P * lz)] = dens(_Grid.xyz + g * _Grid.w);
+}

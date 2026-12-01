@@ -5,11 +5,15 @@ EditorBuildSettings:
   m_ObjectHideFlags: 0
   serializedVersion: 2
   m_Scenes:
-  - enabled: 1
+  - enabled: 0
     path: Assets/Scenes/SampleScene.unity
     guid: 99c9720ab356a0642a771bea13969a05
+  - enabled: 1
+    path: Assets/DeepOcean/Scenes/DeepOcean_Main.unity
+    guid: 2130a5ac50dd18b43b592b86014acbc7
   m_configObjects:
+    com.unity.dt.app-ui: {fileID: 11400000, guid: 1b1c20d82303e4b5781c3ef50ac1449f, type: 2}
     com.unity.input.settings.actions: {fileID: -944628639613478452, guid: 052faaac586de48259a63d0c4782560b, type: 3}
     com.unity.xr.management.loader_settings: {fileID: 11400000, guid: 421de328d61da5c47a62406a1fd7ffa7, type: 2}
-    com.unity.xr.openxr.settings4: {fileID: 11400000, guid: 949b303c57820314da1f2cb26af2a90d, type: 2}
+    com.unity.xr.openxr.settings4: {fileID: 11400000, guid: deda147d362878f44a9918988be4eda8, type: 2}
   m_UseUCBPForAssetBundles: 0

@@ -24,6 +24,17 @@ public class VRCockpitCamera : MonoBehaviour
     [Tooltip("Seated experience: the headset's start position = the pilot's eyes. Recommended for a submarine / NOVA ball.")]
     public bool seatedTracking = true;
 
+    [Tooltip("LOCK the camera to the pilot's seat: your head (or the XR Device Simulator) can only TURN the view " +
+             "(look left/right/up/down), never slide the camera out of the cockpit. The camera always moves with the submarine.")]
+    public bool lockHeadPosition = true;
+
+    [Header("Desktop (no headset)")]
+    [Tooltip("Without a VR headset: hold the RIGHT mouse button and move the mouse to look around the cockpit.\n" +
+             "The camera only turns – it stays in the pilot's seat and moves with the submarine.")]
+    public bool mouseLookWithoutHeadset = true;
+    public float mouseSensitivity = 0.15f;
+    [Range(10f, 89f)] public float maxLookUpDown = 80f;
+
     [Header("Read-only (for checking)")]
     [SerializeField] bool headsetActive;
     [SerializeField] bool usingXROrigin;
@@ -37,6 +48,8 @@ public class VRCockpitCamera : MonoBehaviour
 
         if (!usingXROrigin)
             SetUpOwnHeadTracking();
+
+        ApplyHeadLock();
 
         recenterAction = new InputAction("Recenter VR", InputActionType.Button);
         recenterAction.AddBinding("<Keyboard>/r");
@@ -88,10 +101,59 @@ public class VRCockpitCamera : MonoBehaviour
         Debug.Log($"[VRCockpitCamera] VR headset active ({(usingXROrigin ? "XR Origin" : "cockpit camera")}). Press R / left X to re-centre.");
     }
 
+    /// <summary>Head tracking: rotation only (locked seat) or rotation + position.</summary>
+    void ApplyHeadLock()
+    {
+        var driver = GetComponent<TrackedPoseDriver>();   // ours, or the one the XR Origin put on its camera
+        if (driver != null)
+            driver.trackingType = lockHeadPosition
+                ? TrackedPoseDriver.TrackingType.RotationOnly
+                : TrackedPoseDriver.TrackingType.RotationAndPosition;
+        if (lockHeadPosition)
+            transform.localPosition = Vector3.zero;
+    }
+
+    void LateUpdate()
+    {
+        // Safety net: keep the camera exactly in the pilot's seat, whatever else tries to move it.
+        if (lockHeadPosition && transform.localPosition != Vector3.zero)
+            transform.localPosition = Vector3.zero;
+
+        DesktopMouseLook();
+    }
+
+    float lookYaw, lookPitch;
+
+    /// <summary>No headset (and no XR simulator): right mouse button + mouse = turn your head in the cockpit.</summary>
+    void DesktopMouseLook()
+    {
+        bool desktop = !XRSettings.isDeviceActive && !XRSimulatorDetector.IsSimulatorActive;
+        var driver = GetComponent<TrackedPoseDriver>();
+        if (driver != null && driver.enabled == desktop) driver.enabled = !desktop;   // headset drives the camera only in VR
+        if (!desktop || !mouseLookWithoutHeadset) return;
+
+        Mouse mouse = Mouse.current;
+        if (mouse != null && mouse.rightButton.isPressed)
+        {
+            Vector2 delta = mouse.delta.ReadValue();
+            lookYaw = Mathf.Repeat(lookYaw + delta.x * mouseSensitivity + 180f, 360f) - 180f;
+            lookPitch = Mathf.Clamp(lookPitch - delta.y * mouseSensitivity, -maxLookUpDown, maxLookUpDown);
+        }
+        // Middle mouse button: look straight ahead again
+        if (mouse != null && mouse.middleButton.wasPressedThisFrame) lookYaw = lookPitch = 0f;
+
+        transform.localRotation = Quaternion.Euler(lookPitch, lookYaw, 0f);
+    }
+
     void Update()
     {
         if (recenterAction != null && recenterAction.WasPressedThisFrame())
-            Recenter();
+        {
+            // Ignore the R key while the XR simulator is using the keyboard.
+            bool fromKeyboard = recenterAction.activeControl?.device is Keyboard;
+            if (!(fromKeyboard && XRSimulatorDetector.IsSimulatorActive))
+                Recenter();
+        }
     }
 
     /// <summary>Puts your current head position/direction back onto the pilot's eyes.</summary>

@@ -77,19 +77,58 @@ public class SubmarineController : MonoBehaviour
              "-0.95 keeps the waterline below the cockpit floor, so no water is seen inside the cabin at the surface.")]
     public float minDepthBelowSurface = -0.95f;
 
-    [Header("Lights  (L key / gamepad A / Quest A to switch on and off)")]
-    [Tooltip("Are the headlights on right now? (Starts off: it's daylight at the surface.)")]
+    [Header("Solid seabed")]
+    [Tooltip("The seabed, rocks and cliffs are solid: the submarine stops or slides along them, never passes through.")]
+    public bool solidSeabed = true;
+    [Tooltip("Small safety gap kept between the hull and the rock (m).")]
+    public float collisionSkin = 0.15f;
+    [Tooltip("Hitting the rock faster than this (m/s) counts as an impact (see 'Touching Rock').")]
+    public float impactSpeedThreshold = 1f;
+
+    [Header("Floating on the waves (URP ocean)")]
+    [Tooltip("At the surface, the submarine rides the waves: it bobs up and down and tilts with the wave slope.\n" +
+             "Dive (Q / nose down + forward) to leave the surface.")]
+    public bool floatOnWaves = true;
+    [Tooltip("How close (m) to the floating height the submarine must be to be 'caught' by the waves.")]
+    public float floatCatchDistance = 2.5f;
+    [Tooltip("How firmly it follows the wave height (higher = stiffer, lower = softer bobbing).")]
+    public float bobResponse = 3f;
+    [Tooltip("How much it tilts with the waves (1 = follows the wave slope exactly).")]
+    [Range(0f, 2f)] public float waveTiltAmount = 1f;
+    [Tooltip("Maximum wave tilt in degrees.")]
+    [Range(0f, 30f)] public float maxWaveTilt = 12f;
+    [Tooltip("How quickly the tilt follows the waves (lower = slower, heavier rocking).")]
+    public float waveTiltResponse = 1.5f;
+    [Tooltip("Half the submarine's length (m), used to measure the wave slope under the hull.")]
+    public float hullHalfLength = 1.8f;
+
+    [Header("Lights")]
+    [Tooltip("Main lights on? (L / gamepad A / Quest A). Starts off: it's daylight at the surface.")]
     public bool headlightsOn = false;
-    [Tooltip("Headlights switch ON automatically the first time you dive deeper than this (metres). 0 = never automatically.")]
+    [Tooltip("The 16 flood lights around the hull on? (K / gamepad D-pad right / Quest right-stick click). They only shine while the main lights are on.")]
+    public bool floodLightsOn = true;
+    [Tooltip("Lights switch ON automatically the first time you dive deeper than this (metres). 0 = never automatically.")]
     public float autoHeadlightsDepth = 150f;
+    [Tooltip("Brightness of ALL outside lights (1 = normal). Change while playing with - / =  or gamepad D-pad up/down.")]
+    [Range(0.1f, 3f)] public float headlightBrightness = 1f;
+
+    [Header("Light values (realistic, applied when you press Play)")]
+    [Tooltip("Main headlight brightness in URP (light fades with distance², so 1500 still lights the seabed ~30 m away).\n" +
+             "The 16 flood lights keep the model designer's ratios to this (e.g. chin floods = 20%).")]
+    public float headlightIntensityURP = 1500f;
+    [Tooltip("Brightest cockpit light in URP (the others keep their ratio).")]
+    public float cockpitIntensityURP = 1.5f;
     [Tooltip("Range of the two main headlights (m).")]
-    public float headlightRange = 250f;
-    [Tooltip("Range of the 16 auxiliary flood lights (m).")]
-    public float auxLightRange = 80f;
-    [Tooltip("Range of the cockpit interior glow lights (m).")]
+    public float headlightRange = 120f;
+    [Tooltip("Range of the 16 flood lights (m).")]
+    public float auxLightRange = 50f;
+    [Tooltip("Range of the cockpit glow lights (m).")]
     public float interiorLightRange = 4f;
-    [Tooltip("Multiplies the imported headlight brightness.")]
-    [Min(0f)] public float headlightBrightness = 1f;
+    [Tooltip("Real submersible LED lamps are daylight-white: about 5,600 K.")]
+    public bool ledColourTemperature = true;
+    [Range(4000f, 8000f)] public float ledKelvin = 5600f;
+    [Tooltip("The main headlights cast soft shadows (rocks and creatures throw shadows like in real dive footage).")]
+    public bool headlightShadows = true;
 
     [Header("Read-only (for checking)")]
     [SerializeField] float forwardSpeed;
@@ -98,8 +137,23 @@ public class SubmarineController : MonoBehaviour
     [SerializeField] Vector3 currentAngles;     // pitch, yaw, roll as Unity shows them
     [SerializeField] float depthMetres;
     [SerializeField] bool boosting;
+    [SerializeField, Range(0f, 1f)] float boostAmount;   // 0 = normal speed, 1 = full boost (the joystick lever gives anything between)
+    [SerializeField] bool floatingOnSurface;
+    [SerializeField] bool touchingRock;
+
+    /// <summary>True for one physics step after the hull hits rock (for sounds / NOVA bumps later).</summary>
+    public bool TouchingRock => touchingRock;
+    /// <summary>
+    /// Fired when the hull hits something: rock faster than 'impactSpeedThreshold' (the look-ahead check),
+    /// or any physical bump (a fish or the megalodon swimming into it, scraping an object). The value is the impact speed (m/s).
+    /// </summary>
+    public event System.Action<float> Impact;
+    Collider[] hullColliders = new Collider[0];
 
     Rigidbody rb;
+    Quaternion pendingRotation;   // the rotation this physics step will apply (after wave tilt is added)
+    float lastWaterY;
+    bool hasLastWaterY;
     // Gentle mode state
     float yaw, gentlePitch, gentleRoll;
     // Inputs (-1..1)
@@ -108,7 +162,11 @@ public class SubmarineController : MonoBehaviour
 
     readonly List<Light> headlights = new List<Light>();
     readonly List<Light> auxLights = new List<Light>();
-    readonly List<float> headlightBaseIntensity = new List<float>();
+    readonly List<Light> cockpitLights = new List<Light>();
+    readonly Dictionary<Light, float> baseIntensity = new Dictionary<Light, float>();
+
+    public IReadOnlyList<Light> Headlights => headlights;
+    public IReadOnlyList<Light> FloodLights => auxLights;
 
     // ---------------------------------------------------------------------------------
     void Awake()
@@ -120,52 +178,109 @@ public class SubmarineController : MonoBehaviour
         rb.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;
 
         yaw = transform.eulerAngles.y;
+        pendingRotation = rb.rotation;
+        hullColliders = GetComponents<Collider>();   // the hull's own collider(s) on Submarine_Rig
         SortLights();
         ApplyLights();
     }
 
-    /// <summary>Finds the lights inside the imported model and gives them sensible ranges.</summary>
+    /// <summary>
+    /// Finds all 21 lights in the submarine model (2 headlights, 16 flood lights, 3 cockpit glows) and gives them
+    /// realistic values. In URP the imported brightness is not usable, so each group is scaled so the
+    /// brightest light gets the value set above – keeping the model designer's ratios between the lights.
+    /// In HDRP the imported real-world (candela) values are already correct and are kept.
+    /// </summary>
     void SortLights()
     {
         foreach (Light light in GetComponentsInChildren<Light>(true))
         {
             if (light.type == LightType.Directional) continue;
-            if (light.name.Contains("Headlight"))
-            {
-                light.range = headlightRange;
-                headlights.Add(light);
-                headlightBaseIntensity.Add(light.intensity);
-            }
-            else if (light.name.StartsWith("Aux_"))
-            {
-                light.range = auxLightRange;
-                auxLights.Add(light);
-            }
-            else
-            {
-                light.range = interiorLightRange;   // cockpit glows stay on
-            }
+            if (light.name.Contains("Headlight")) headlights.Add(light);
+            else if (light.name.StartsWith("Aux_")) auxLights.Add(light);
+            else cockpitLights.Add(light);
         }
+
+        bool urp = UnityEngine.Rendering.GraphicsSettings.currentRenderPipeline is UnityEngine.Rendering.Universal.UniversalRenderPipelineAsset;
+
+        // Outside spot lights: scale so the brightest headlight = headlightIntensityURP (ratios kept).
+        float maxSpot = 0f;
+        foreach (Light l in headlights) maxSpot = Mathf.Max(maxSpot, l.intensity);
+        foreach (Light l in auxLights) maxSpot = Mathf.Max(maxSpot, l.intensity);
+        float spotScale = urp && maxSpot > 0f ? headlightIntensityURP / maxSpot : 1f;
+
+        float maxCockpit = 0f;
+        foreach (Light l in cockpitLights) maxCockpit = Mathf.Max(maxCockpit, l.intensity);
+        float cockpitScale = urp && maxCockpit > 0f ? cockpitIntensityURP / maxCockpit : 1f;
+
+        foreach (Light l in headlights) SetUpLight(l, l.intensity * spotScale, headlightRange, true, headlightShadows);
+        foreach (Light l in auxLights)  SetUpLight(l, l.intensity * spotScale, auxLightRange, true, false);
+        foreach (Light l in cockpitLights) SetUpLight(l, l.intensity * cockpitScale, interiorLightRange, false, false);
+
+        Debug.Log($"[SubmarineController] Lights found: {headlights.Count} headlights, {auxLights.Count} flood lights, {cockpitLights.Count} cockpit lights" +
+                  (urp ? $" (URP brightness: headlights {headlightIntensityURP}, cockpit {cockpitIntensityURP})." : " (HDRP: imported values kept)."));
         if (headlights.Count == 0)
             Debug.LogWarning("[SubmarineController] No headlight lights found in the submarine model.");
     }
 
-    void ApplyLights()
+    void SetUpLight(Light l, float intensity, float range, bool ledWhite, bool shadows)
     {
-        for (int i = 0; i < headlights.Count; i++)
+        baseIntensity[l] = intensity;
+        l.range = range;
+        if (ledWhite && ledColourTemperature)
         {
-            headlights[i].enabled = headlightsOn;
-            headlights[i].intensity = headlightBaseIntensity[i] * headlightBrightness;
+            l.useColorTemperature = true;
+            l.colorTemperature = ledKelvin;
+            l.color = Color.white;
         }
-        foreach (Light light in auxLights) light.enabled = headlightsOn;
+        if (shadows)
+        {
+            l.shadows = LightShadows.Soft;
+            l.shadowStrength = 0.85f;
+        }
+        else if (ledWhite) l.shadows = LightShadows.None;   // 16 shadowed lights would be too slow for VR
     }
 
-    /// <summary>Switch the headlights and flood lights on or off (can also be called by UI buttons later).</summary>
+    void ApplyLights()
+    {
+        foreach (Light l in headlights)
+        {
+            l.enabled = headlightsOn;
+            l.intensity = baseIntensity[l] * headlightBrightness;
+        }
+        foreach (Light l in auxLights)
+        {
+            l.enabled = headlightsOn && floodLightsOn;
+            l.intensity = baseIntensity[l] * headlightBrightness;
+        }
+        foreach (Light l in cockpitLights)
+        {
+            l.enabled = true;   // the cabin glow is always on
+            l.intensity = baseIntensity[l];
+        }
+    }
+
+    /// <summary>Switch the outside lights on or off (can also be called by UI buttons later).</summary>
     public void SetHeadlights(bool on)
     {
         headlightsOn = on;
         ApplyLights();
-        Debug.Log($"[SubmarineController] Headlights {(on ? "ON" : "OFF")}");
+        Debug.Log($"[SubmarineController] Lights {(on ? "ON" : "OFF")}" + (on && !floodLightsOn ? " (flood lights off)" : ""));
+    }
+
+    /// <summary>Switch the 16 flood lights on or off (K / D-pad right / Quest right-stick click).</summary>
+    public void SetFloodLights(bool on)
+    {
+        floodLightsOn = on;
+        ApplyLights();
+        Debug.Log($"[SubmarineController] Flood lights {(on ? "ON" : "OFF")}" + (!headlightsOn ? " (they shine when the main lights are on – press L)" : ""));
+    }
+
+    /// <summary>Make all outside lights brighter (+) or dimmer (-).</summary>
+    public void ChangeBrightness(float step)
+    {
+        headlightBrightness = Mathf.Clamp(headlightBrightness + step, 0.1f, 3f);
+        ApplyLights();
+        Debug.Log($"[SubmarineController] Light brightness x{headlightBrightness:0.00}");
     }
 
     /// <summary>Flip the headlights (for UI buttons / NOVA controls later).</summary>
@@ -173,7 +288,7 @@ public class SubmarineController : MonoBehaviour
 
     // ---------------------------------------------------------------------------------
     // Meta Quest Touch controller actions (work through OpenXR when a headset is connected)
-    InputAction xrLeftStick, xrRightStick, xrBoost, xrLights, xrGripUp, xrGripDown, xrLevel;
+    InputAction xrLeftStick, xrRightStick, xrBoost, xrLights, xrGripUp, xrGripDown, xrLevel, xrFloods;
 
     void OnEnable()
     {
@@ -181,19 +296,53 @@ public class SubmarineController : MonoBehaviour
         xrRightStick = new InputAction("XR Right Stick", InputActionType.Value, "<XRController>{RightHand}/{Primary2DAxis}", processors: "stickDeadzone");
         xrBoost      = new InputAction("XR Boost",       InputActionType.Value, "<XRController>{RightHand}/{Trigger}");
         xrLights     = new InputAction("XR Lights",      InputActionType.Button, "<XRController>{RightHand}/{PrimaryButton}");
+        xrFloods     = new InputAction("XR Flood Lights", InputActionType.Button, "<XRController>{RightHand}/{Primary2DAxisClick}");
         xrGripUp     = new InputAction("XR Thrust Up",   InputActionType.Button, "<XRController>{RightHand}/{GripButton}");
         xrGripDown   = new InputAction("XR Thrust Down", InputActionType.Button, "<XRController>{LeftHand}/{GripButton}");
         xrLevel      = new InputAction("XR Level Out",   InputActionType.Button, "<XRController>{LeftHand}/{SecondaryButton}");
         foreach (var a in XrActions()) a.Enable();
+        EnableJoystick();
     }
 
     void OnDisable()
     {
         foreach (var a in XrActions()) a?.Dispose();
-        xrLeftStick = xrRightStick = xrBoost = xrLights = xrGripUp = xrGripDown = xrLevel = null;
+        xrLeftStick = xrRightStick = xrBoost = xrLights = xrGripUp = xrGripDown = xrLevel = xrFloods = null;
+        DisableJoystick();
     }
 
-    InputAction[] XrActions() => new[] { xrLeftStick, xrRightStick, xrBoost, xrLights, xrGripUp, xrGripDown, xrLevel };
+    InputAction[] XrActions() => new[] { xrLeftStick, xrRightStick, xrBoost, xrLights, xrGripUp, xrGripDown, xrLevel, xrFloods };
+
+    // ---------------------------------------------------------------------------------
+    // Flight joystick (Logitech Extreme 3D Pro, as in the Nova Controller Test project; any other joystick works
+    // through the generic <Joystick> bindings):
+    //   stick forward/back = pitch (forward = nose down), stick left/right = roll,
+    //   hat up/down = forward/back, hat left/right and stick twist = turn,
+    //   throttle lever = boost (centre or "-" = none, full "+" = full boost), trigger = sonar ping (SubmarineSonar).
+    InputAction joyPitch, joyRoll, joyHat, joyTwist, joyThrottle;
+
+    void EnableJoystick()
+    {
+        joyPitch = new InputAction("Joystick Pitch", InputActionType.Value, processors: "axisDeadzone");
+        joyPitch.AddBinding("<HID::Logitech Logitech Extreme 3D>/stick/y"); joyPitch.AddBinding("<Joystick>/stick/y");
+        joyRoll = new InputAction("Joystick Roll", InputActionType.Value, processors: "axisDeadzone");
+        joyRoll.AddBinding("<HID::Logitech Logitech Extreme 3D>/stick/x"); joyRoll.AddBinding("<Joystick>/stick/x");
+        joyHat = new InputAction("Joystick Hat", InputActionType.Value, expectedControlType: "Vector2");
+        joyHat.AddBinding("<HID::Logitech Logitech Extreme 3D>/hat"); joyHat.AddBinding("<Joystick>/hat");
+        joyTwist = new InputAction("Joystick Twist", InputActionType.Value, processors: "axisDeadzone");
+        joyTwist.AddBinding("<HID::Logitech Logitech Extreme 3D>/twist"); joyTwist.AddBinding("<Joystick>/twist");
+        joyThrottle = new InputAction("Joystick Throttle", InputActionType.Value);
+        joyThrottle.AddBinding("<HID::Logitech Logitech Extreme 3D>/slider").WithProcessor("Invert");   // + end of the lever = +1
+        foreach (var a in JoyActions()) a.Enable();
+    }
+
+    void DisableJoystick()
+    {
+        foreach (var a in JoyActions()) a?.Dispose();
+        joyPitch = joyRoll = joyHat = joyTwist = joyThrottle = null;
+    }
+
+    InputAction[] JoyActions() => new[] { joyPitch, joyRoll, joyHat, joyTwist, joyThrottle };
 
     void Update()
     {
@@ -210,6 +359,8 @@ public class SubmarineController : MonoBehaviour
         // Right stick / arrows ↑↓: pitch in Free 360, straight up/down in Gentle.
         float rightY = 0f, rightX = 0f, thrust = 0f;
 
+        // The keyboard ALWAYS drives the submarine (also with the XR Device Simulator: the camera is locked
+        // to the seat by VRCockpitCamera, so the simulator's W A S D / Q E can't pull the view away).
         Keyboard kb = Keyboard.current;
         if (kb != null)
         {
@@ -227,6 +378,40 @@ public class SubmarineController : MonoBehaviour
             levelInput |= kb.spaceKey.isPressed;
             toggleLights |= kb.lKey.wasPressedThisFrame;
             if (kb.mKey.wasPressedThisFrame) SwitchFlightMode();
+            if (kb.kKey.wasPressedThisFrame) SetFloodLights(!floodLightsOn);
+            if (kb.minusKey.wasPressedThisFrame) ChangeBrightness(-0.25f);
+            if (kb.equalsKey.wasPressedThisFrame) ChangeBrightness(+0.25f);
+        }
+
+        // Gamepad D-pad: up/down = brighter/dimmer, right = flood lights
+        if (Gamepad.current != null)
+        {
+            var dpad = Gamepad.current.dpad;
+            if (dpad.up.wasPressedThisFrame) ChangeBrightness(+0.25f);
+            if (dpad.down.wasPressedThisFrame) ChangeBrightness(-0.25f);
+            if (dpad.right.wasPressedThisFrame) SetFloodLights(!floodLightsOn);
+        }
+        if (xrFloods != null && xrFloods.WasPressedThisFrame()) SetFloodLights(!floodLightsOn);
+
+        // Extra keys (always on): number pad, if you prefer it.
+        //   Numpad 8/2 forward/back, 4/6 turn, 1/3 nose up/down, 7/9 roll, +/- thrusters,
+        //   Numpad Enter (hold) boost, Numpad 0 (hold) level out, F headlights.
+        Keyboard simKb = Keyboard.current;
+        if (simKb != null)
+        {
+            if (simKb.numpad8Key.isPressed) throttleInput += 1f;
+            if (simKb.numpad2Key.isPressed) throttleInput -= 1f;
+            if (simKb.numpad6Key.isPressed) turnInput += 1f;
+            if (simKb.numpad4Key.isPressed) turnInput -= 1f;
+            if (simKb.numpad3Key.isPressed) rightY += 1f;    // = right stick forward: nose down in Free 360
+            if (simKb.numpad1Key.isPressed) rightY -= 1f;    // = right stick back:    nose up in Free 360
+            if (simKb.numpad9Key.isPressed) rightX += 1f;    // roll right
+            if (simKb.numpad7Key.isPressed) rightX -= 1f;    // roll left
+            if (simKb.numpadPlusKey.isPressed) thrust += 1f;
+            if (simKb.numpadMinusKey.isPressed) thrust -= 1f;
+            boosting |= simKb.numpadEnterKey.isPressed;
+            levelInput |= simKb.numpad0Key.isPressed;
+            toggleLights |= simKb.fKey.wasPressedThisFrame;
         }
 
         if (xrLeftStick != null)
@@ -242,6 +427,18 @@ public class SubmarineController : MonoBehaviour
             boosting |= xrBoost.ReadValue<float>() > 0.5f;
             levelInput |= xrLevel.IsPressed();
             toggleLights |= xrLights.WasPressedThisFrame();
+        }
+
+        // Flight joystick
+        float leverBoost = 0f;
+        if (joyPitch != null)
+        {
+            rightY += joyPitch.ReadValue<float>();      // stick forward = nose down (like the arrow keys / right stick)
+            rightX += joyRoll.ReadValue<float>();       // stick right = roll right
+            Vector2 hat = joyHat.ReadValue<Vector2>();
+            throttleInput += hat.y;                     // hat up = forward, down = back
+            turnInput += hat.x + joyTwist.ReadValue<float>();   // hat left/right or twist = turn
+            leverBoost = Mathf.Max(0f, joyThrottle.ReadValue<float>());   // only the "+" half boosts
         }
 
         Gamepad pad = Gamepad.current;
@@ -273,6 +470,8 @@ public class SubmarineController : MonoBehaviour
 
         throttleInput = Mathf.Clamp(throttleInput, -1f, 1f);
         turnInput = Mathf.Clamp(turnInput, -1f, 1f);
+        boostAmount = boosting ? 1f : Mathf.Clamp01(leverBoost);
+        boosting = boostAmount > 0.01f;
         verticalInput = Mathf.Clamp(verticalInput, -1f, 1f);
         pitchInput = Mathf.Clamp(pitchInput, -1f, 1f);
         rollInput = Mathf.Clamp(rollInput, -1f, 1f);
@@ -306,8 +505,14 @@ public class SubmarineController : MonoBehaviour
     // ---------------------------------------------------------------------------------
     void FixedUpdate()
     {
-        if (flightMode == FlightMode.Free360) FlyFree360(Time.fixedDeltaTime);
-        else FlyGentle(Time.fixedDeltaTime);
+        float dt = Time.fixedDeltaTime;
+        touchingRock = false;
+        if (flightMode == FlightMode.Free360) FlyFree360(dt);
+        else FlyGentle(dt);
+
+        ApplyWaveFloating(dt);
+        ApplySolidSeabed(dt);
+        rb.MoveRotation(pendingRotation);
 
         if (scaleSettings != null)
             depthMetres = scaleSettings.WorldYToDepthMetres(rb.position.y);
@@ -317,7 +522,7 @@ public class SubmarineController : MonoBehaviour
     /// <summary>Full 6-direction flight: rotate around the submarine's own axes, move along its own axes.</summary>
     void FlyFree360(float dt)
     {
-        float boost = boosting ? boostMultiplier : 1f;
+        float boost = Mathf.Lerp(1f, boostMultiplier, boostAmount);   // keys/buttons: full boost; joystick lever: any amount
 
         // ---- Rotation rates (smooth start/stop) ----
         // Unity: +X = nose down, +Y = turn right, +Z = roll LEFT  (so roll right = negative Z).
@@ -346,7 +551,7 @@ public class SubmarineController : MonoBehaviour
             }
         }
 
-        rb.MoveRotation(rotation);
+        pendingRotation = rotation;
 
         // ---- Movement along the submarine's own axes ----
         Vector3 local = Quaternion.Inverse(rotation) * rb.linearVelocity;
@@ -366,7 +571,7 @@ public class SubmarineController : MonoBehaviour
     /// <summary>Stable flight: always upright, small automatic tilt only.</summary>
     void FlyGentle(float dt)
     {
-        float boost = boosting ? boostMultiplier : 1f;
+        float boost = Mathf.Lerp(1f, boostMultiplier, boostAmount);   // keys/buttons: full boost; joystick lever: any amount
 
         // Work in a "flat" frame that only follows the heading (yaw), so tilting never changes the direction of travel.
         Quaternion heading = Quaternion.Euler(0f, yaw, 0f);
@@ -393,17 +598,155 @@ public class SubmarineController : MonoBehaviour
 
         // Slerp so that switching from Free 360 back to Gentle rights the submarine smoothly.
         Quaternion target = Quaternion.Euler(gentlePitch, yaw, gentleRoll);
-        rb.MoveRotation(Quaternion.Slerp(rb.rotation, target, 1f - Mathf.Exp(-3f * dt)));
+        pendingRotation = Quaternion.Slerp(rb.rotation, target, 1f - Mathf.Exp(-3f * dt));
 
         forwardSpeed = local.z;
         verticalSpeed = world.y;
+    }
+
+    /// <summary>Height of the water surface (with waves) at a point. Flat sea level if there is no URP ocean.</summary>
+    float WaterY(Vector3 p)
+    {
+        URPOcean ocean = URPOcean.Instance;
+        if (ocean != null && ocean.isActiveAndEnabled) return ocean.GetWaterHeight(p.x, p.z);
+        return scaleSettings != null ? scaleSettings.surfaceY : 0f;
+    }
+
+    /// <summary>
+    /// At the surface: bob with the wave height and rock with the wave slope (pitch + roll), like a floating boat.
+    /// Lets go as soon as the pilot dives (Q, or nose down while moving).
+    /// </summary>
+    void ApplyWaveFloating(float dt)
+    {
+        floatingOnSurface = false;
+        if (!floatOnWaves) { hasLastWaterY = false; return; }
+
+        Vector3 p = rb.position;
+        float waterY = WaterY(p);
+        float waterVelocity = hasLastWaterY ? (waterY - lastWaterY) / dt : 0f;   // how fast the wave lifts/drops here
+        lastWaterY = waterY; hasLastWaterY = true;
+
+        float floatY = waterY - minDepthBelowSurface;   // the pilot's hip height when floating
+        Vector3 forwardNow = pendingRotation * Vector3.forward;
+        bool noseDownDive = Mathf.Abs(throttleInput) > 0.1f && Vector3.Dot(forwardNow * Mathf.Sign(throttleInput), Vector3.down) > 0.17f;
+        bool wantsToDive = verticalInput < -0.1f || noseDownDive;
+        if (wantsToDive || p.y < floatY - floatCatchDistance) return;
+
+        floatingOnSurface = true;
+
+        // ---- Bob: follow the wave height (plus the wave's own up/down speed, so it rides smoothly) ----
+        Vector3 v = rb.linearVelocity;
+        float targetVy = (floatY - p.y) * bobResponse + waterVelocity;
+        if (verticalInput > 0.1f) targetVy = Mathf.Min(targetVy, v.y);   // already at the top: rising does nothing more
+        v.y = Mathf.Lerp(v.y, targetVy, 1f - Mathf.Exp(-8f * dt));
+        rb.linearVelocity = v;
+
+        // ---- Rock: tilt with the wave slope under the hull ----
+        bool steeringTilt = Mathf.Abs(pitchInput) > 0.05f || Mathf.Abs(rollInput) > 0.05f || levelInput;
+        if (flightMode == FlightMode.Free360 && steeringTilt) return;   // the pilot is tilting on purpose
+
+        Vector3 flatForward = Vector3.ProjectOnPlane(forwardNow, Vector3.up);
+        if (flatForward.sqrMagnitude < 0.001f) return;
+        flatForward.Normalize();
+        Vector3 flatRight = Vector3.Cross(Vector3.up, flatForward);
+        float L = Mathf.Max(0.5f, hullHalfLength);
+        float hFront = WaterY(p + flatForward * L), hBack = WaterY(p - flatForward * L);
+        float hRight = WaterY(p + flatRight * L * 0.6f), hLeft = WaterY(p - flatRight * L * 0.6f);
+
+        // Unity: +X pitch = nose down (front lower), +Z roll = left side down (right higher).
+        float wavePitch = Mathf.Atan2(hBack - hFront, 2f * L) * Mathf.Rad2Deg * waveTiltAmount;
+        float waveRoll  = Mathf.Atan2(hRight - hLeft, 1.2f * L) * Mathf.Rad2Deg * waveTiltAmount;
+        wavePitch = Mathf.Clamp(wavePitch, -maxWaveTilt, maxWaveTilt);
+        waveRoll  = Mathf.Clamp(waveRoll,  -maxWaveTilt, maxWaveTilt);
+
+        Quaternion onWave = Quaternion.LookRotation(flatForward, Vector3.up) * Quaternion.Euler(wavePitch, 0f, waveRoll);
+        pendingRotation = Quaternion.Slerp(pendingRotation, onWave, 1f - Mathf.Exp(-waveTiltResponse * dt));
+    }
+
+    /// <summary>
+    /// Makes the seabed, rocks and cliffs SOLID: before moving, the hull "looks ahead" along its movement.
+    /// If rock is in the way, the part of the speed going INTO the rock is removed, so the submarine stops
+    /// against it or slides along it (never through it, even at boost speed). A last safety check keeps the
+    /// bottom of the hull above the terrain.
+    /// </summary>
+    /// <summary>
+    /// Like rb.SweepTest, but sea creatures don't count: the submarine is far heavier than a fish,
+    /// so it pushes them aside (MarineCreature) instead of stopping. Returns the nearest rock hit.
+    /// </summary>
+    bool SweepForRock(Vector3 direction, float distance, out RaycastHit nearest)
+    {
+        nearest = default;
+        bool found = false;
+        foreach (RaycastHit h in rb.SweepTestAll(direction, distance, QueryTriggerInteraction.Ignore))
+        {
+            if (MarineCreature.IsCreature(h.collider)) continue;
+            // Swimming animals (OceanViz fish, the megalodon) have their own Rigidbody: let the physics engine
+            // decide by mass. The 20-tonne submarine shoves a small fish aside; a huge animal can still shove back.
+            if (h.rigidbody != null && h.rigidbody != rb && !h.rigidbody.isKinematic) continue;
+            if (!found || h.distance < nearest.distance) { nearest = h; found = true; }
+        }
+        return found;
+    }
+
+    void OnCollisionEnter(Collision collision)
+    {
+        // Physical bumps (fish, megalodon, objects) – rock is usually caught earlier by the look-ahead check.
+        Impact?.Invoke(collision.relativeVelocity.magnitude);
+    }
+
+    void ApplySolidSeabed(float dt)
+    {
+        if (!solidSeabed) return;
+        Vector3 v = rb.linearVelocity;
+
+        // 1. Look ahead with the whole hull shape (up to 3 times, to slide along corners).
+        for (int i = 0; i < 3; i++)
+        {
+            float distance = v.magnitude * dt;
+            if (distance < 0.0001f) break;
+            if (!SweepForRock(v.normalized, distance + collisionSkin, out RaycastHit hit)) break;
+            float into = Vector3.Dot(v, hit.normal);
+            if (into >= 0f) break;
+            v -= hit.normal * into;                          // remove the speed going into the rock -> slide
+            if (-into > impactSpeedThreshold)
+            {
+                touchingRock = true;
+                Impact?.Invoke(-into);
+            }
+        }
+
+        // 2. Safety net: never let the bottom of the hull sink into the terrain.
+        foreach (Collider c in hullColliders)
+        {
+            if (c == null || !c.enabled || c.isTrigger) continue;
+            Bounds b = c.bounds;
+            if (TryGetSeabedY(b.center.x, b.center.z, out float seabedY) && b.min.y < seabedY)
+                v.y = Mathf.Max(v.y, (seabedY - b.min.y) / dt * 0.5f);   // push back up out of the ground
+        }
+
+        rb.linearVelocity = v;
+    }
+
+    static bool TryGetSeabedY(float x, float z, out float y)
+    {
+        foreach (Terrain t in Terrain.activeTerrains)
+        {
+            Vector3 p = t.transform.position, s = t.terrainData.size;
+            if (x >= p.x && x <= p.x + s.x && z >= p.z && z <= p.z + s.z)
+            {
+                y = p.y + t.SampleHeight(new Vector3(x, 0f, z));
+                return true;
+            }
+        }
+        y = 0f;
+        return false;
     }
 
     /// <summary>Stops the submarine rising out of the water.</summary>
     Vector3 ApplySurfaceLimit(Vector3 worldVelocity)
     {
         if (scaleSettings == null) return worldVelocity;
-        float ceilingY = scaleSettings.surfaceY - minDepthBelowSurface;
+        float ceilingY = WaterY(rb.position) - minDepthBelowSurface;   // follows the waves
         if (rb.position.y >= ceilingY && worldVelocity.y > 0f) worldVelocity.y = 0f;
         if (rb.position.y > ceilingY + 0.5f) worldVelocity.y = Mathf.Min(worldVelocity.y, -1f);   // gently push back down
         return worldVelocity;

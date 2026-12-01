@@ -643,17 +643,19 @@ public class SeabedGeneratorWindow : EditorWindow
 
     static Material GetOrCreateTerrainMaterial()
     {
-        string path = MaterialFolder + "/OceanTerrain_HDRP.mat";
+        // Pick the terrain shader of whichever render pipeline is active (HDRP or URP).
+        bool urp = UnityEngine.Rendering.GraphicsSettings.currentRenderPipeline is UnityEngine.Rendering.Universal.UniversalRenderPipelineAsset;
+        string path = MaterialFolder + (urp ? "/OceanTerrain_URP.mat" : "/OceanTerrain_HDRP.mat");
         var mat = AssetDatabase.LoadAssetAtPath<Material>(path);
         if (mat != null) return mat;
 
-        Shader shader = Shader.Find("HDRP/TerrainLit");
+        Shader shader = Shader.Find(urp ? "Universal Render Pipeline/Terrain/Lit" : "HDRP/TerrainLit");
         if (shader == null)
         {
-            Debug.LogWarning("[Seabed Generator] HDRP/TerrainLit shader not found. Is HDRP the active pipeline? Using the default terrain material.");
+            Debug.LogWarning("[Seabed Generator] Terrain shader not found. Using the default terrain material.");
             return null;
         }
-        mat = new Material(shader) { name = "OceanTerrain_HDRP" };
+        mat = new Material(shader) { name = System.IO.Path.GetFileNameWithoutExtension(path) };
         AssetDatabase.CreateAsset(mat, path);
         return mat;
     }

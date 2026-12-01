@@ -173,6 +173,7 @@ public static class SubmarineRigBuilder
         {
             Undo.RecordObject(audioManager, "Depth source");
             audioManager.depthSource = rig.transform;
+            audioManager.submarine = rig.GetComponent<SubmarineController>();
         }
 
         Undo.CollapseUndoOperations(undoGroup);

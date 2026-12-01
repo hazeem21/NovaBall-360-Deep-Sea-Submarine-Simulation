@@ -12,6 +12,10 @@ using UnityEngine;
 ///   DEEP ONLY          -> "sea alien" from the Bathypelagic zone (1,000 m+),
 ///                         "sea monster" from the Abyssopelagic zone (4,000 m+),
 ///                         at random times, more often the deeper you are, from a random left/right direction
+///   WHALE ZONE         -> "whale sound" calls between 20 m and 1,000 m (where whales live)
+///   TWILIGHT / DEEP    -> "haunting whale" - rare, distant, eerie whale song from 200 m to 4,000 m
+///   HITTING / BUMPED   -> "collision" when the submarine hits rock or anything else, or a fish / the megalodon
+///                         bumps into it (louder for harder hits)
 ///
 /// All sounds are 2D (heard "inside the cockpit"), so they work the same in the NOVA ball.
 /// Attach to an empty GameObject "Ocean_Audio_Manager", drag the clips into the slots, press Play.
@@ -38,6 +42,9 @@ public class OceanAudioManager : MonoBehaviour
     public AudioClip sonar;
     public AudioClip seaAlien;
     public AudioClip seaMonster;
+    public AudioClip whaleSound;
+    public AudioClip hauntingWhale;
+    public AudioClip collision;
 
     [Header("Volumes")]
     [Range(0f, 1f)] public float wavesVolume = 0.8f;
@@ -47,6 +54,9 @@ public class OceanAudioManager : MonoBehaviour
     [Range(0f, 1f)] public float radarVolume = 0.35f;
     [Range(0f, 1f)] public float sonarVolume = 0.5f;
     [Range(0f, 1f)] public float creatureVolume = 0.8f;
+    [Range(0f, 1f)] public float whaleVolume = 0.7f;
+    [Range(0f, 1f)] public float hauntingWhaleVolume = 0.5f;
+    [Range(0f, 1f)] public float collisionVolume = 1f;
     [Tooltip("Seconds to fade loops in/out.")]
     public float fadeTime = 2f;
 
@@ -79,6 +89,24 @@ public class OceanAudioManager : MonoBehaviour
     [Tooltip("...and at the trench floor (more frequent the deeper you are).")]
     public Vector2 creatureIntervalDeep = new Vector2(20f, 45f);
 
+    [Header("Whales")]
+    [Tooltip("'Whale sound' calls are heard between these depths (metres).")]
+    public Vector2 whaleDepthRange = new Vector2(20f, 1000f);
+    public Vector2 whaleInterval = new Vector2(40f, 90f);
+    [Tooltip("'Haunting whale' song is heard between these depths (metres). Rare and far away.")]
+    public Vector2 hauntingWhaleDepthRange = new Vector2(200f, 4000f);
+    public Vector2 hauntingWhaleInterval = new Vector2(90f, 180f);
+
+    [Header("Collision")]
+    [Tooltip("The submarine whose rock impacts play the collision sound. Leave empty to find it automatically.")]
+    public SubmarineController submarine;
+    [Tooltip("Slowest bump (m/s) that still makes a sound – e.g. a slow fish swimming into the hull.")]
+    public float minImpactSpeed = 0.3f;
+    [Tooltip("Impact speed (m/s) at which the collision sound is at full volume. Softer hits are quieter.")]
+    public float fullImpactSpeed = 5f;
+    [Tooltip("Minimum seconds between two collision sounds (stops it repeating while scraping along rock).")]
+    public float collisionCooldown = 1.2f;
+
     [Header("Read-only (for checking)")]
     [SerializeField] bool isSubmerged;
     [SerializeField] float depthMetres;
@@ -92,6 +120,8 @@ public class OceanAudioManager : MonoBehaviour
     float submergedTime;
     float lastDepth;
     float nextRadarTime, nextSonarTime, nextAlienTime, nextMonsterTime;
+    float nextWhaleTime, nextHauntingWhaleTime;
+    float lastCollisionTime = -999f;
 
     // ---------------------------------------------------------------------------------
     void Start()
@@ -101,6 +131,7 @@ public class OceanAudioManager : MonoBehaviour
         sinkingSource    = CreateSource("Audio_SubmarineSinking", submarineSinking, loop: true);
         oneShotSource    = CreateSource("Audio_OneShots", null, loop: false);
         creatureSource   = CreateSource("Audio_Creatures", null, loop: false);
+        oneShotSource.volume = 1f;   // PlayOneShot multiplies by this, so at 0 every one-shot (collision, sonar...) was silent
         underwaterFilter = underwaterSource.gameObject.AddComponent<AudioLowPassFilter>();
         underwaterFilter.cutoffFrequency = cutoffAtSurface;
 
@@ -118,6 +149,30 @@ public class OceanAudioManager : MonoBehaviour
         StartLoop(sinkingSource);
 
         ScheduleAll();
+    }
+
+    void OnEnable()
+    {
+        if (submarine == null) submarine = FindFirstObjectByType<SubmarineController>();
+        if (submarine != null) submarine.Impact += OnSubmarineImpact;
+    }
+
+    void OnDisable()
+    {
+        if (submarine != null) submarine.Impact -= OnSubmarineImpact;
+    }
+
+    /// <summary>Plays the collision sound; harder hits are louder. A cooldown stops it spamming while scraping.</summary>
+    void OnSubmarineImpact(float impactSpeed)
+    {
+        if (collision == null || oneShotSource == null) return;
+        if (impactSpeed < minImpactSpeed) return;
+        if (Time.time - lastCollisionTime < collisionCooldown) return;
+        lastCollisionTime = Time.time;
+
+        if (impactSpeed < minImpactSpeed) return;
+        float strength = Mathf.InverseLerp(minImpactSpeed, fullImpactSpeed, impactSpeed);
+        oneShotSource.PlayOneShot(collision, collisionVolume * Mathf.Lerp(0.35f, 1f, strength));
     }
 
     AudioSource CreateSource(string name, AudioClip clip, bool loop)
@@ -235,16 +290,32 @@ public class OceanAudioManager : MonoBehaviour
             PlayCreature(seaMonster);
             nextMonsterTime = now + CreatureDelay(seaMonsterMinDepth);
         }
+
+        if (whaleSound != null && InRange(depthMetres, whaleDepthRange) && now >= nextWhaleTime)
+        {
+            PlayCreature(whaleSound, whaleVolume, 0.9f, 1.05f);
+            nextWhaleTime = now + Random.Range(whaleInterval.x, whaleInterval.y);
+        }
+
+        if (hauntingWhale != null && InRange(depthMetres, hauntingWhaleDepthRange) && now >= nextHauntingWhaleTime)
+        {
+            PlayCreature(hauntingWhale, hauntingWhaleVolume, 0.8f, 0.95f);   // lower pitch = further, eerier
+            nextHauntingWhaleTime = now + Random.Range(hauntingWhaleInterval.x, hauntingWhaleInterval.y);
+        }
     }
 
+    static bool InRange(float value, Vector2 range) => value >= range.x && value <= range.y;
+
     /// <summary>Plays a creature sound from a random left/right direction at a random distance (volume).</summary>
-    void PlayCreature(AudioClip clip)
+    void PlayCreature(AudioClip clip) => PlayCreature(clip, creatureVolume, 0.85f, 1.05f);
+
+    void PlayCreature(AudioClip clip, float volume, float minPitch, float maxPitch)
     {
         if (creatureSource.isPlaying) return;   // never two creatures on top of each other
         creatureSource.clip = clip;
         creatureSource.panStereo = Random.Range(-0.8f, 0.8f);           // from the left or the right
-        creatureSource.pitch = Random.Range(0.85f, 1.05f);              // each call sounds a little different
-        creatureSource.volume = creatureVolume * Random.Range(0.5f, 1f); // near or far away
+        creatureSource.pitch = Random.Range(minPitch, maxPitch);        // each call sounds a little different
+        creatureSource.volume = volume * Random.Range(0.5f, 1f);        // near or far away
         creatureSource.Play();
     }
 
@@ -265,5 +336,7 @@ public class OceanAudioManager : MonoBehaviour
         nextSonarTime   = now + Random.Range(15f, sonarInterval.x);
         nextAlienTime   = now + Random.Range(10f, creatureIntervalShallow.x);
         nextMonsterTime = now + Random.Range(10f, creatureIntervalShallow.x);
+        nextWhaleTime   = now + Random.Range(10f, whaleInterval.x);
+        nextHauntingWhaleTime = now + Random.Range(30f, hauntingWhaleInterval.x);
     }
 }

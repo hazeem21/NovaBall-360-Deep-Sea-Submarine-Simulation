@@ -17,6 +17,10 @@ using UnityEngine;
 ///   Y =   -6000  ->  6,000 m (bottom of Abyssopelagic)
 ///   Y =  -10994  -> 10,994 m (Challenger Deep, Hadal trench floor)
 ///
+/// In the Abyssal Garden scene (while AbyssalURPMatch is running) depth follows AbyssalGarden's depth zones
+/// instead, because that world squeezes the ocean unevenly: Y = -62 is 200 m, -160 is 1,000 m, -300 is 4,000 m,
+/// -421 is 6,000 m and -575 is 11,000 m.
+///
 /// Create it with: Project window > right-click > Create > Deep Ocean > Ocean Scale Settings
 /// </summary>
 [CreateAssetMenu(fileName = "OceanScaleSettings", menuName = "Deep Ocean/Ocean Scale Settings")]
@@ -34,15 +38,31 @@ public class OceanScaleSettings : ScriptableObject
     [Tooltip("Deepest point of the experience in metres. 10,994 m = Challenger Deep, Mariana Trench.")]
     public float maxDepthMetres = 10994f;
 
+    /// <summary>
+    /// True while the Abyssal Garden world is in the scene (AbyssalURPMatch switches it on). Then every depth
+    /// read-out (the cockpit gauge, the sounds, URPOceanAtmosphere) uses AbyssalGarden's depth zones.
+    /// </summary>
+    public static bool UseAbyssalDepthZones;
+
     /// <summary>Converts a world Y position into depth in metres (never negative).</summary>
     public float WorldYToDepthMetres(float worldY)
     {
+        if (UseAbyssalDepthZones) return Mathf.Max(0f, AbyssalGarden.DepthZones.RealDepth(worldY - surfaceY));
         return Mathf.Max(0f, (surfaceY - worldY) * metresPerUnit);
     }
 
     /// <summary>Converts a depth in metres into the matching world Y position.</summary>
     public float DepthMetresToWorldY(float depthMetres)
     {
+        if (UseAbyssalDepthZones)
+        {
+            AbyssalGarden.DepthZone[] zones = AbyssalGarden.DepthZones.All;
+            float S = AbyssalGarden.Layout.Scale;   // the Abyssal world's World Scale
+            foreach (AbyssalGarden.DepthZone z in zones)
+                if (depthMetres <= z.realBottom)
+                    return surfaceY + S * Mathf.Lerp(z.top, z.bottom, Mathf.InverseLerp(z.realTop, z.realBottom, depthMetres));
+            return surfaceY + S * zones[zones.Length - 1].bottom;
+        }
         return surfaceY - depthMetres / metresPerUnit;
     }
 

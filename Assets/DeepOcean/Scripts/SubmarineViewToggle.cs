@@ -28,6 +28,7 @@ public class SubmarineViewToggle : MonoBehaviour
     {
         toggleAction = new InputAction("Toggle View", InputActionType.Button);
         toggleAction.AddBinding("<Keyboard>/c");
+        toggleAction.AddBinding("<Keyboard>/numpadPeriod");   // Numpad . works even while an XR simulator is running
         toggleAction.AddBinding("<Gamepad>/buttonNorth");
         toggleAction.AddBinding("<XRController>{RightHand}/{SecondaryButton}");   // B on the right Quest controller
         toggleAction.Enable();
@@ -47,7 +48,12 @@ public class SubmarineViewToggle : MonoBehaviour
     void Update()
     {
         if (toggleAction != null && toggleAction.WasPressedThisFrame())
-            SetView(!outside);
+        {
+            // Ignore the C key while an XR simulator is running (both simulators use C). Numpad . always works.
+            bool fromCKey = Keyboard.current != null && toggleAction.activeControl == Keyboard.current.cKey;
+            if (!(fromCKey && XRSimulatorDetector.IsSimulatorActive))
+                SetView(!outside);
+        }
     }
 
     /// <summary>

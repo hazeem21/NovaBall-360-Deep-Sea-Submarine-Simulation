@@ -75,14 +75,6 @@ public class OceanZoneManager : MonoBehaviour
     [ColorUsage(false, true)] public Color skyMiddle = new Color(0.039f, 0.243f, 0.388f);
     [ColorUsage(false, true)] public Color skyBottom = new Color(0.016f, 0.102f, 0.180f);
 
-    [Header("Sub lights at real depth (added for HDRP)")]
-    [Tooltip("HDRP's underwater fog darkens EVERY pixel by its depth below the water surface (it assumes all light is sunlight). " +
-             "At real depths (hundreds of metres) that turns the submarine's own headlights pure black. " +
-             "When ticked, visibility is raised just enough with depth so local lights (headlights, glowing creatures) still show.")]
-    public bool keepLocalLightsVisible = true;
-    [Tooltip("How much the depth term may darken local lights (optical depth). 2 = about 13% of red, 27% of blue light gets through. Higher = darker.")]
-    [Min(0.1f)] public float maxDepthDarkening = 2f;
-
     [Header("How the ocean looks at each depth (blended smoothly)")]
     public List<DepthLook> depthLooks = DefaultLooks();
 
@@ -205,17 +197,7 @@ public class OceanZoneManager : MonoBehaviour
         if (oceanSurface != null)
         {
             oceanSurface.scatteringColor = look.waterColour;
-            float visibility = look.visibility;
-            if (keepLocalLightsVisible && scaleSettings != null)
-            {
-                // HDRP extinction per Unity unit at multiplier 1 (strongest colour channel), see WaterSurface.extinction.
-                Color rc = oceanSurface.refractionColor;
-                float strongest = 1f - Mathf.Min(rc.r, Mathf.Min(rc.g, rc.b));
-                float extinction = -Mathf.Log(0.02f) / Mathf.Max(0.01f, oceanSurface.absorptionDistance) * Mathf.Max(0.01f, strongest);
-                float unitsBelowSurface = depth / Mathf.Max(0.0001f, scaleSettings.metresPerUnit);
-                visibility = Mathf.Max(visibility, extinction * unitsBelowSurface / maxDepthDarkening);
-            }
-            oceanSurface.absorptionDistanceMultiplier = visibility;
+            oceanSurface.absorptionDistanceMultiplier = look.visibility;
             oceanSurface.causticsIntensity = surfaceCausticsIntensity * look.sunlight;
         }
 

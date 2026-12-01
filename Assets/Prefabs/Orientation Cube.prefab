@@ -513,6 +513,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: ab967627336b4fd5b8fbd21e11c13efa, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  rollVelocity: 0
+  rollVelocity: 7.57
   pitchVelocity: 0
   yawVelocity: 0

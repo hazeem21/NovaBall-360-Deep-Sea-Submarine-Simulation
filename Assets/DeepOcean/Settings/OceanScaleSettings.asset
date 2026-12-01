@@ -13,5 +13,5 @@ MonoBehaviour:
   m_Name: OceanScaleSettings
   m_EditorClassIdentifier: Assembly-CSharp::OceanScaleSettings
   surfaceY: 0
-  metresPerUnit: 1
+  metresPerUnit: 10
   maxDepthMetres: 10994
