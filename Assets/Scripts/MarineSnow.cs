@@ -9,7 +9,8 @@ using UnityEngine;
 /// </summary>
 public class MarineSnow : MonoBehaviour
 {
-    [Tooltip("HDRP/Lit material for the specks (lit by the headlights).")]
+    // URP: use a "Universal Render Pipeline/Particles/Lit" material so the headlights light the specks
+    [Tooltip("URP Particles/Lit material for the specks (lit by the headlights).")]
     public Material snowMaterial;
     [Tooltip("Size of the box of specks around the sub (m).")]
     public float areaSize = 40f;

@@ -1,6 +1,7 @@
 // Particles that flash green when the sonar wave passes them. This makes the ping visible in OPEN WATER
 // (where there is no seabed for it to hit): you see a sphere of sparkles sweeping outward from the sub,
 // with real parallax, instead of a flat tint on the screen. Same global values as FullScreen/SonarScan.
+// URP version (was HDRP).
 Shader "Custom/SonarSpeck"
 {
     Properties
@@ -9,30 +10,25 @@ Shader "Custom/SonarSpeck"
         _Boost ("Brightness Boost", Float) = 4
     }
 
-    HLSLINCLUDE
-    #pragma target 4.5
-    #pragma only_renderers d3d11 playstation xboxone xboxseries vulkan metal switch
-    #pragma multi_compile_instancing
-    ENDHLSL
-
     SubShader
     {
-        Tags { "RenderPipeline"="HDRenderPipeline" "RenderType"="Transparent" "Queue"="Transparent" }
+        Tags { "RenderPipeline"="UniversalPipeline" "RenderType"="Transparent" "Queue"="Transparent" }
         Pass
         {
-            Name "ForwardOnly"
-            Tags { "LightMode" = "ForwardOnly" }
-            Blend One One
+            Name "SonarSpeck"
+            Tags { "LightMode" = "UniversalForward" }   // URP's normal pass name (HDRP used "ForwardOnly")
+            Blend One One     // additive glow
             ZWrite Off
-            ZTest LEqual
+            ZTest LEqual      // hidden behind rocks
             Cull Off
 
             HLSLPROGRAM
             #pragma vertex vert
             #pragma fragment frag
-            #include "Packages/com.unity.render-pipelines.core/ShaderLibrary/Common.hlsl"
-            #include "Packages/com.unity.render-pipelines.high-definition/Runtime/ShaderLibrary/ShaderVariables.hlsl"
+            #pragma multi_compile_instancing
+            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
 
+            // global values from SonarScanEffect.cs
             float4 _SonarPingOrigin;
             float4 _SonarPingParams;
             float4 _SonarPingColor;
@@ -49,14 +45,17 @@ Shader "Custom/SonarSpeck"
             {
                 Varyings OUT;
                 UNITY_SETUP_INSTANCE_ID(IN);
-                UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(OUT);
-                float3 rws = TransformObjectToWorld(IN.positionOS.xyz);
-                OUT.positionCS = TransformWorldToHClip(rws);
+                UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(OUT);   // VR: one output per eye
+                // URP world positions are real world positions (HDRP's were camera-relative,
+                // which is why the old version needed GetAbsolutePositionWS)
+                float3 posWS = TransformObjectToWorld(IN.positionOS.xyz);
+                OUT.positionCS = TransformWorldToHClip(posWS);
                 OUT.uv = IN.uv;
                 float glow = 0;
                 if (_SonarPingOrigin.w > 0.5)
                 {
-                    float d = distance(GetAbsolutePositionWS(rws), _SonarPingOrigin.xyz);
+                    // how close is this speck to the travelling wave front?
+                    float d = distance(posWS, _SonarPingOrigin.xyz);
                     float behind = _SonarPingParams.x - d;
                     float w = _SonarPingParams.z * 1.5;
                     float front = exp(-(behind * behind) / (w * w));
@@ -70,6 +69,7 @@ Shader "Custom/SonarSpeck"
             float4 frag(Varyings IN) : SV_Target
             {
                 UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(IN);
+                // soft round dot from the particle's square
                 float r = length(IN.uv - 0.5) * 2.0;
                 float dotShape = pow(saturate(1.0 - r), _Size);
                 float3 col = _SonarPingColor.rgb * _SonarPingColor.a * _Boost * IN.glow * dotShape;
