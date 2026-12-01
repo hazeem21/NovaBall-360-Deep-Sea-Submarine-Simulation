@@ -27,7 +27,7 @@ Material:
     m_Floats:
     - _DepthMaxDistance: 8
     - _FoamAmount: 0.15
-    - _OceanTime: 2738.3635
+    - _OceanTime: 3328.7698
     - _ReflectionBoost: 0.028
     - _ReflectionStrength: 0.8
     - _RefractionStrength: 0.0206
