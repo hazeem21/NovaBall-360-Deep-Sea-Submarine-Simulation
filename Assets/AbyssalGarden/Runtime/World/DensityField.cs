@@ -36,8 +36,6 @@ namespace AbyssalGarden
             if (y0 > 3.5f) return -1;
             if (y1 >= Layout.DeepY)
             {
-                // the tropical beach (it can be moved and turned): the surface is somewhere in here
-                if (Math.Max(Math.Max(Layout.BeachLocalX(x0, z0), Layout.BeachLocalX(x1, z0)), Math.Max(Layout.BeachLocalX(x0, z1), Layout.BeachLocalX(x1, z1))) > Layout.BeachX0 - 8) return 0;
                 // outside the ring wall everything below the surface is rock
                 float half = M.Hypot(s, s) * 0.5f, cxm = (x0 + x1) * 0.5f, czm = (z0 + z1) * 0.5f;
                 float lb = Density.WorldRadius(cxm, czm) - half - 15 - 8;
@@ -101,8 +99,6 @@ namespace AbyssalGarden
                 primBuf.SetData(prims);
                 int k = cs.FindKernel("Dens");
                 cs.SetVector("_Grid", new Vector4(Layout.OX, Layout.OY, Layout.OZ, Layout.VS));
-                cs.SetVector("_BeachFrame", Layout.BeachFrame);
-                cs.SetVectorArray("_BeachPads", Layout.BeachPads);
                 cs.SetInts("_Counts", Ms.Length / 8, A.Length / 7, H.Length / 7, C.Length / 6);
                 cs.SetBuffer(k, "_Prims", primBuf); cs.SetBuffer(k, "_Chunks", chunkBuf); cs.SetBuffer(k, "_Out", outBuf);
                 var coords = new int[BATCH * 4];

@@ -8,8 +8,6 @@
 float4 _Grid;   // lattice origin xyz, voxel size
 uint4 _Counts;  // mesas, arches, holes, clears
 StructuredBuffer<float4> _Prims;
-float4 _BeachFrame;      // where "Beach_Environment" is: design-space origin (xy) + cos/sin of its yaw (zw)
-float4 _BeachPads[4];    // seabed clearings: x, z, floor y, radius (radius 0 = unused)
 StructuredBuffer<int4> _Chunks;
 RWStructuredBuffer<float> _Out;
 
@@ -140,57 +138,10 @@ float garden(float3 p)
     return d;
 }
 
-// ---- the tropical beach (exact copy of Layout.BeachShore / BeachHeight / BeachBlend / BeachGround in WorldLayout.cs).
-// beachShore / beachHeight / beachBlend are in the beach's own frame; beachLocal converts a design position to it.
-static const float BeachX0 = 412., BeachX1 = 452., BeachZC = 8., BeachHalfLen = 200.;
-float beachShore(float z, out float hm)
-{
-    float u = (z - BeachZC) / BeachHalfLen, au = min(abs(u), 1.);
-    hm = ss(.72, .98, abs(u));
-    return 562. + 30. * (1. - au * au) + 6. * sin(z * .031) + 3. * sin(z * .077 + 1.7) - hm * 155.;
-}
-float beachHeight(float x, float z)
-{
-    float hm;
-    float s = x - beachShore(z, hm);
-    if (s >= 0.)
-    {
-        float dune = fbm(float3(x * .035, 7., z * .035), 3) - .5;
-        float hills = .7 + .6 * fbm(float3(x * .012, 3., z * .012), 2);
-        return 2.4 * (1. - exp(-s / 30.)) + 1.6 * dune * ss(12., 40., s) + 10. * ss(55., 170., s) * hills + hm * 7. * ss(0., 30., s);
-    }
-    float d = -s;
-    float h = -(.045 * d + 5. * ss(30., 95., d) + 32. * ss(80., 165., d));
-    h += .6 * sin(d * .25 + z * .02) * ss(10., 40., d) * (1. - ss(60., 90., d));
-    h += .8 * (fbm(float3(x * .05, 11., z * .05), 2) - .5) * ss(5., 30., d);
-    return h;
-}
-float beachBlend(float3 p) { return ss(BeachX0, BeachX1, p.x + 8. * (fbm(float3(p.x * .02, 3., p.z * .02), 2) - .5)); }
-float2 beachLocal(float2 p)
-{
-    float2 d = p - _BeachFrame.xy;
-    return float2(_BeachFrame.z * d.x - _BeachFrame.w * d.y, _BeachFrame.w * d.x + _BeachFrame.z * d.y);
-}
-float beachGround(float2 p)
-{
-    float2 l = beachLocal(p);
-    float h = beachHeight(l.x, l.y);
-    for (int i = 0; i < 4; i++)
-    {
-        float4 c = _BeachPads[i];
-        if (c.w > 0.) h = lerp(h, min(h, c.z), ss(2. * c.w, c.w, length(p - c.xy)));
-    }
-    return h;
-}
-
 float dens(float3 p)
 {
     if (p.y < DeepY) return pit(p);
-    float2 bl = beachLocal(p.xz);
-    float w = bl.x > BeachX0 - 6. ? beachBlend(float3(bl.x, p.y, bl.y)) : 0.;
-    float d = w >= 1. ? beachGround(p.xz) - p.y : garden(p);
-    if (w > 0. && w < 1.) d = lerp(d, beachGround(p.xz) - p.y, w);
-    return min(min(d, pit(p)), 3. - p.y);
+    return min(min(garden(p), pit(p)), 3. - p.y);
 }
 
 [numthreads(4, 4, 4)]

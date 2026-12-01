@@ -131,7 +131,7 @@ namespace AbyssalGarden
         public readonly int vertexCount, count;
         readonly GraphicsBuffer buffer;
         readonly MaterialPropertyBlock mpb = new MaterialPropertyBlock();
-        public Bounds bounds = new Bounds(new Vector3(240, -280, 8), new Vector3(1000, 700, 520));   // garden + Blue Hole + beach
+        public Bounds bounds = new Bounds(new Vector3(140, -280, 0), new Vector3(800, 700, 500));
         public int kind;
 
         public GpuBatch(Material mat, Mesh mesh, int vertexCount, List<float> data, int floatsPerInstance, string bufferName, int kind)

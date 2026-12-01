@@ -37,7 +37,7 @@ public class AbyssalURPMatch : MonoBehaviour
     [Tooltip("Colour the URP ocean surface with the Abyssal world's water, so both look like the same sea.")]
     public bool matchOceanSurface = true;
     [Tooltip("How far you can see into the water from above (m) before it turns fully into the deep water colour.")]
-    public float surfaceClarity = 25f;
+    public float surfaceClarity = 20f;
     [Tooltip("How dark the open (deep) water looks from above, compared with the Abyssal water colour.")]
     [Range(0.1f, 1f)] public float deepWaterBrightness = 0.35f;
 
@@ -68,7 +68,6 @@ public class AbyssalURPMatch : MonoBehaviour
     bool sunUsedTemperature;
     readonly Dictionary<Light, float> otherLights = new Dictionary<Light, float>();   // the Moon etc., and their normal brightness
 
-
     void OnEnable() => OceanScaleSettings.UseAbyssalDepthZones = true;
 
     void OnDisable()
@@ -95,10 +94,7 @@ public class AbyssalURPMatch : MonoBehaviour
         // The Abyssal water colour at the surface (linear, as the Abyssal shaders use it).
         Color water = OceanAtmosphere.WaterColour(-2f);
         Color deep = water * deepWaterBrightness;                    // open water seen from above
-        // Shallow water only shows where the sea floor is close under the surface - in this world that is the tropical
-        // bay - so the shallow tint is its turquoise; the open sea keeps the deep blue below.
-        Color shallow = Color.Lerp(Color.Lerp(water, Color.white, 0.3f), Color.Lerp(OceanAtmosphere.TropicalColour, Color.white, 0.25f),
-                                   OceanAtmosphere.TropicalStrength);
+        Color shallow = Color.Lerp(water, Color.white, 0.3f);        // the tint of things just under the surface
         Color scatter = Color.Lerp(water, new Color(0.2f, 0.9f, 0.8f), 0.35f);   // sun through the wave crests
         deep.a = shallow.a = scatter.a = 1f;
         // Material colours are set in gamma (sRGB) space; the Abyssal values are linear.
@@ -158,22 +154,19 @@ public class AbyssalURPMatch : MonoBehaviour
         float deepGlow = Mathf.Lerp(0f, .0012f, M.SS(-90f, -220f, cp.y));
 
         // Fog: the colour of far-away water looking level (fogIn with a level ray), and how fast it hides things (sigma).
-        float trop = OceanAtmosphere.TropicalFactor(cp);   // the tropical bay: turquoise, clearer water
-        Vector3 water = Vector3.Lerp(ToV(Color.Lerp(OceanAtmosphere.WaterColour(cp.y), OceanAtmosphere.TropicalColour, trop)), PCOL, z);
-        Vector3 sigma = Vector3.Lerp(Vector3.Lerp(new Vector3(.058f, .0235f, .0195f), new Vector3(.042f, .016f, .013f), M.SS(-50f, -180f, cp.y)), PSIG, z)
-                        * Mathf.Lerp(1f, OceanAtmosphere.TropicalClarity, trop);
+        Vector3 water = Vector3.Lerp(ToV(OceanAtmosphere.WaterColour(cp.y)), PCOL, z);
+        Vector3 sigma = Vector3.Lerp(Vector3.Lerp(new Vector3(.058f, .0235f, .0195f), new Vector3(.042f, .016f, .013f), M.SS(-50f, -180f, cp.y)), PSIG, z);
         Vector3 c0 = Vector3.Lerp(KD, KDF, z) * (-y) + KDeep * deep;
         Vector3 fill = Vector3.one - Exp(-sigma * Mathf.Lerp(240f, 380f, OceanAtmosphere.Deepness(cp.y)));
-        float day = Mathf.Clamp01(OceanAtmosphere.Daylight);   // time of day (as _AG_Night in AbyssalCommon.cginc)
-        Vector3 farWater = Vector3.Scale(Vector3.Scale(water, Exp(-c0)) * (1.22f * day) + new Vector3(.02f, .06f, .14f) * deepGlow, fill) * exposure;
+        Vector3 farWater = Vector3.Scale(Vector3.Scale(water, Exp(-c0)) * 1.22f + new Vector3(.02f, .06f, .14f) * deepGlow, fill) * exposure;
 
         // Sun and all-round light reaching this depth (sunE and amb in AbyssalCommon.cginc).
         Vector3 k = Vector3.Lerp(KD, KDZ, z);
         float shallow = 0.5f + 0.5f * Mathf.Clamp01(-cp.y / 30f);
-        Vector3 sunLight = Vector3.Scale(Vector3.Scale(SUNC, Exp(k * (y / Mathf.Max(0.2f, Layout.SunDir.y)))), deepAtt) * (shallow * exposure * day);
+        Vector3 sunLight = Vector3.Scale(Vector3.Scale(SUNC, Exp(k * (y / Mathf.Max(0.2f, Layout.SunDir.y)))), deepAtt) * (shallow * exposure);
         Vector3 ambBase = Vector3.Lerp(new Vector3(.22f, .60f, .80f), new Vector3(.34f, .56f, .82f), z);
         Vector3 ambient = (Vector3.Scale(Vector3.Scale(ambBase, Exp(k * (y * 1.2f))) * (1.3f * 0.6f * (0.55f + 0.45f * Mathf.Clamp01(-cp.y / 30f)))
-                           + new Vector3(.003f, .010f, .016f), deepAtt) * day + new Vector3(.10f, .25f, .55f) * (deepGlow * 0.7f)) * (exposure * ambientScale);
+                           + new Vector3(.003f, .010f, .016f), deepAtt) + new Vector3(.10f, .25f, .55f) * (deepGlow * 0.7f)) * (exposure * ambientScale);
 
         // ---- hand it to URP (the numbers above are linear; Unity's colour settings are not, hence .gamma) ----
         fogColour = ToColor(farWater).gamma;

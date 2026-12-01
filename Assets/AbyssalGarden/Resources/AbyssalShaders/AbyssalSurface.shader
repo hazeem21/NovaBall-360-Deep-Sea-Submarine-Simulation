@@ -29,7 +29,6 @@ Shader "Abyssal/Surface"
             float4 frag(v2f i) : SV_Target
             {
                 UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(i);
-                if (_AG_DryCount > .5 && dryDist(i.wp * agS()) < 0.) discard;   // no sea inside a building
                 float3 v = i.wp - camPos(); float d = length(v); float3 V = v / d;
                 float fl = ss(260., 60., d);
                 float2 s = (tex2D(_AG_Water, i.wp.xz / 13.).ba + tex2D(_AG_Water, i.wp.zx / 4.7 + .2).ba * .7 + tex2D(_AG_Water, i.wp.xz / 37. + .6).ba * .8) * fl;
@@ -40,7 +39,7 @@ Shader "Abyssal/Surface"
                 float3 rr = refract(V, n, 1.33);
                 float sd = max(dot(rr, _AG_Sun.xyz), 0.);
                 float fr = pow(1. - sqrt(max(k, 0.)), 5.);
-                float3 sky = (float3(.30, .78, 1.) * 1.3 * clamp(1. + 3.8 * (s.x * .6 - s.y * .8), .25, 3.) + float3(1., .95, .85) * (pow(sd, 60.) * 1.3 + pow(sd, 500.) * 12.)) * (1. - fr) * agDay();
+                float3 sky = (float3(.30, .78, 1.) * 1.3 * clamp(1. + 3.8 * (s.x * .6 - s.y * .8), .25, 3.) + float3(1., .95, .85) * (pow(sd, 60.) * 1.3 + pow(sd, 500.) * 12.)) * (1. - fr);
                 float z = zone(i.wp);
                 float3 R = reflect(V, n);
                 float3 refl = fogIn(i.wp + float3(0., -.01, 0.), R, 300., z) * 1.15;

@@ -240,7 +240,6 @@ namespace AbyssalGarden
             // 4. shapes + population (single worker thread: they share the random stream)
             Mark("terrain objects"); Status = "Growing kelp and coral…"; Progress = 0.66f;
             var W = new WorldContent(lv);
-            float beachCoral = BeachLayer.DensityOf(BeachLayer.Kind.Coral), beachPlants = BeachLayer.DensityOf(BeachLayer.Kind.Plants);
             var B = new Dictionary<string, MeshBuilder>(); double tShapes = 0, tGarden = 0;
             foreach (var s in Wait(() =>
             {
@@ -257,12 +256,8 @@ namespace AbyssalGarden
                 for (int i = 0; i < 2; i++) B["crystal" + i] = Shapes.Crystals(i);
                 tShapes = sw.Elapsed.TotalSeconds;
                 var pop = new Populator(F, W, allP, allN) { TubeTips = tips };
-                // the garden's own plants, rocks, fish and set pieces stay out of the tropical bay (wherever it was moved)
-                WorldContent.Keep = (x, y, z) => !Layout.NearBeach(x, z, 10) || Layout.BeachBlendAt(x, z) < 0.3f;
-                try { pop.Garden(); } finally { WorldContent.Keep = null; }
-                Progress = 0.76f; tGarden = sw.Elapsed.TotalSeconds;
+                pop.Garden(); Progress = 0.76f; tGarden = sw.Elapsed.TotalSeconds;
                 pop.Deep(); Progress = 0.8f;
-                pop.Beach(beachCoral, beachPlants);   // coral, seagrass, rocks and fish in the tropical bay
             }, sync)) yield return s;
 
             // 5. skylight volume + ground map
@@ -421,11 +416,7 @@ namespace AbyssalGarden
                 for (int i = 0; i < w; i++)
                 {
                     float x = Layout.OX + (i + 0.5f) / w * sx, z = Layout.OZ + (j + 0.5f) / h * sz;
-                    // r magenta cover, g tropical beach sand, b purple zone, a sand (ripples)
-                    float beach = Layout.NearBeach(x, z) ? Layout.BeachBlendAt(x, z) : 0;
-                    float sand = Mathf.Max(M.SS(0.42f, 0.6f, Noise.Fbm(x * 0.04f, 3, z * 0.04f, 3)), beach);
-                    float keep = 1 - beach;   // no magenta cover / purple tint on the bay's sand
-                    px[i + w * j] = new Color32((byte)(Layout.MagAt(x, z) * keep * 255), (byte)(beach * 255), (byte)(Layout.ZoneP(x, z) * keep * 255), (byte)(sand * 255));
+                    px[i + w * j] = new Color32((byte)(Layout.MagAt(x, z) * 255), 0, (byte)(Layout.ZoneP(x, z) * 255), (byte)(M.SS(0.42f, 0.6f, Noise.Fbm(x * 0.04f, 3, z * 0.04f, 3)) * 255));
                 }
             });
             return px;

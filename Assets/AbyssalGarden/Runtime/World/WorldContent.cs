@@ -1,5 +1,4 @@
 // Everything the populator produces: instance lists sorted into culling cells, creatures, particles and viewpoints.
-using System;
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -64,7 +63,7 @@ namespace AbyssalGarden
         public readonly List<Vector4> VentLights = new List<Vector4>();
 
         // skylight volume absorption from kelp canopies (volume grid)
-        public const int VX = 352, VY = 28, VZ = 160; public const float VCell = 2.5f;   // VX = lattice width / VCell (beach included)
+        public const int VX = 272, VY = 28, VZ = 160; public const float VCell = 2.5f;
         public static readonly Vector3 VolMin = new Vector3(Layout.OX, -66, Layout.OZ);
         public readonly float[] KelpAbs = new float[VX * VY * VZ];
 
@@ -74,17 +73,12 @@ namespace AbyssalGarden
 
         public List<float> SolidList(int mesh) => Solids[mesh] ??= new List<float>();
 
-        /// <summary>While set, content at the positions it rejects is not added (keeps the garden out of the tropical bay).</summary>
-        public static Func<float, float, float, bool> Keep;
-
         public static void Push12(List<float> l, float x, float y, float z, float sc, Quaternion q, float mat, float seed, float ts, float bob)
         {
-            if (Keep != null && !Keep(x, y, z)) return;
             l.Add(x); l.Add(y); l.Add(z); l.Add(sc); l.Add(q.x); l.Add(q.y); l.Add(q.z); l.Add(q.w); l.Add(mat); l.Add(seed); l.Add(ts); l.Add(bob);
         }
         public static void Push8(List<float> l, float a, float b, float c, float d, float e, float f, float g, float h)
         {
-            if (Keep != null && !Keep(a, b, c)) return;   // a, b, c is the position for every Push8 list
             l.Add(a); l.Add(b); l.Add(c); l.Add(d); l.Add(e); l.Add(f); l.Add(g); l.Add(h);
         }
     }
