@@ -57,3 +57,8 @@ ExportedObj/
 .DS_Store
 Thumbs.db
 desktop.ini
+
+# NOVA SDK download and plan docs (kept local, never commit)
+/NOVA_SDK*/
+/NOVA_SDK*.meta
+/*.pdf
