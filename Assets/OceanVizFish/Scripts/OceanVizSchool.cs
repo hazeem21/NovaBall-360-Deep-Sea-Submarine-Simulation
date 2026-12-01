@@ -43,6 +43,18 @@ public class OceanVizSchool : MonoBehaviour
     [Tooltip("When rock blocks the way, find a route around it with the NavMesh.")]
     public bool useNavMesh = true;
 
+    [Header("Home area (optional)")]
+    [Tooltip("Only roam within Home Radius of Home Centre (e.g. the reef fish of the tropical bay).")]
+    public bool stayInHomeArea;
+    public Vector3 homeCentre;
+    [Tooltip("Optional: Home Centre is then measured in this object's space, so the home area moves and turns with it " +
+             "(the tropical bay's fish use Beach_Environment).")]
+    public Transform homeSpace;
+    public float homeRadius = 400f;
+
+    /// <summary>Home Centre in world space.</summary>
+    public Vector3 HomeCentreWorld => homeSpace != null ? homeSpace.TransformPoint(homeCentre) : homeCentre;
+
     public enum SubmarineReaction { Auto, Flee, Ignore }
     [Header("The submarine")]
     [Tooltip("Auto: small prey animals flee; sharks, octopus, the megalodon and big animals (3 m or longer) are not scared.\n" +
@@ -293,6 +305,14 @@ public class OceanVizSchool : MonoBehaviour
         float angle = Random.value * Mathf.PI * 2f;
         float distance = Random.Range(legLength.x, legLength.y) * shorter;
         Vector3 p = Centre + new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle)) * distance;
+        Vector3 home = HomeCentreWorld;
+        if (stayInHomeArea && new Vector2(p.x - home.x, p.z - home.z).sqrMagnitude > homeRadius * homeRadius)
+        {
+            // outside its home: pick somewhere inside it instead (swims back home)
+            Vector2 r = Random.insideUnitCircle * homeRadius * 0.8f;
+            p = new Vector3(home.x + r.x, p.y, home.z + r.y);
+            distance = Vector3.Distance(Centre, p);
+        }
 
         if (nearBottom)
         {
@@ -379,7 +399,7 @@ public static class OceanVizWorld
     // The rock formula is in the Abyssal world's design space; the world is AbyssalGarden.Layout.Scale times bigger.
     static float S => AbyssalGarden.Layout.Scale;
 
-    public static bool IsRock(Vector3 p) => AbyssalGarden.Density.Eval(p.x / S, p.y / S, p.z / S) > 0f;
+    public static bool IsRock(Vector3 p) => AbyssalGarden.Density.Eval(p.x / S, p.y / S, p.z / S) > 0f || AbyssalGarden.DryZone.Contains(p);   // buildings too
 
     static readonly Vector3[] Around =
     {

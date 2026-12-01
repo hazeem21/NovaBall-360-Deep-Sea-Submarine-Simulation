@@ -40,6 +40,7 @@ Shader "Abyssal/Rays"
                 float3 acc = 0.;
                 float j = ign(i.pos.xy);
                 int N = _AG_RaySteps;
+                float2 dry[AG_MAX_DRY]; dryRay(ro, rd, dry);   // where this ray is inside a building (no water there)
                 // sun shafts
                 if (_AG_Time.w > 0.)
                 {
@@ -57,7 +58,7 @@ Shader "Abyssal/Rays"
                         float2 qq = p.xz - sx.xz * (p.y / sx.y);
                         float pat = ss(.3, .7, tex2Dlod(_AG_Water, float4(qq / 27., 0., 2.5)).r) * ss(.15, .6, tex2Dlod(_AG_Water, float4(qq.yx / 11. + .3, 0., 2.)).r);
                         float mist = sat(1. - (vv.r - .5) * 3.4);
-                        a += exp(-sgz * tt + k * (p.y / sx.y)) * deepAtt(p.y) * (vis * (.012 + pat * 6.) * (1. + 1.2 * mist * mist)) * step(0., cabinClip(p));
+                        a += exp(-sgz * tt + k * (p.y / sx.y)) * deepAtt(p.y) * (vis * (.012 + pat * 6.) * (1. + 1.2 * mist * mist)) * step(0., cabinClipNoDry(p)) * (1. - inDry(tt, dry));
                     }
                     float mu = max(dot(rd, sx), 0.);
                     float ph = lerp(.2 + 2.0 * mu * mu * mu, .8, _AG_Sun.w);
@@ -74,7 +75,7 @@ Shader "Abyssal/Rays"
                     {
                         float tt = (n + j) * dt;
                         float3 p = ro + rd * tt;
-                        a += lampE(p) * exp(-_AG_Sigma.rgb * tt) * ss(.4, 2.5, length(p * agS() - _AG_Lamp.xyz)) * step(0., cabinClip(p));
+                        a += lampE(p) * exp(-_AG_Sigma.rgb * tt) * ss(.4, 2.5, length(p * agS() - _AG_Lamp.xyz)) * step(0., cabinClipNoDry(p)) * (1. - inDry(tt, dry));
                     }
                     float g = .55 + .45 * pow(max(dot(rd, _AG_LampDir.xyz), 0.), 4.);
                     acc += a * dt * float3(.010, .016, .022) * .2 * g * _AG_Far.w * _AG_BeamScale; // a faint bluish cone (scattering, not the red-heavy absorption)

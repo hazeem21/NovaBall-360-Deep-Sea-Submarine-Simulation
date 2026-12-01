@@ -21,10 +21,13 @@ using Object = UnityEngine.Object;
 /// added too, using its settings from ExtraSpecies below. The model may be model.glb or any .glb / .fbx in the folder,
 /// and the textures are found by name (BaseColor / Normal / Metal(lic/ness) / Roughness / Emission / Emissive).
 ///
-/// YOUR SIZES ARE KEPT: before rebuilding, it looks at how big you made each species (resizing fish or a school in
-/// the scene, or the prefab in Assets/OceanVizFish/Prefabs: its root or its "Model") and uses that size again.
-/// Scene sizes are saved per species in Assets/OceanVizFish/FishSizes.json (delete a line there, or the file,
-/// to go back to the original size).
+/// YOUR SIZES ARE KEPT: running it again never changes how big your animals are.
+///  - every school / group object keeps its own scale (by its name, e.g. "Megalodon 1" or "Cod school 3"),
+///  - every fish already in the scene keeps its exact size,
+///  - a species you resized (its fish in the scene, or the prefab in Assets/OceanVizFish/Prefabs: its root or its
+///    "Model") gives new fish of that species the same size.
+/// Species sizes and group scales are saved in Assets/OceanVizFish/FishSizes.json, so Remove + Add brings them back
+/// too (delete a line there, or the file, to go back to the original size).
 /// </summary>
 public static class OceanVizFishSetup
 {
@@ -67,10 +70,12 @@ public static class OceanVizFishSetup
         try
         {
             Dictionary<string, float> sizes = LoadSizes();
+            Dictionary<string, Vector3> groupScales = LoadGroupScales();
             RememberSceneSizes(sizes);   // before anything is replaced
-            SaveSizes(sizes);
+            SceneSizes scene0 = TakeSceneSizes(groupScales);
+            SaveSizes(sizes, groupScales);
             List<Species> species = PrepareAll();
-            int count = PlaceAll(species, sizes);
+            int count = PlaceAll(species, sizes, groupScales, scene0);
             EditorSceneManager.MarkSceneDirty(scene);
             EditorUtility.DisplayDialog("OceanViz Fish",
                 $"Added {count} animals of {species.Count} species under '{SceneRootName}'.\n\nPress Ctrl+S to save the scene.", "OK");
@@ -93,8 +98,10 @@ public static class OceanVizFishSetup
         if (root == null) { EditorUtility.DisplayDialog("OceanViz Fish", "This scene has no OceanViz fish.", "OK"); return; }
         var scene = root.scene;
         Dictionary<string, float> sizes = LoadSizes();
+        Dictionary<string, Vector3> groupScales = LoadGroupScales();
         RememberSceneSizes(sizes);   // so adding them again later brings back your sizes
-        SaveSizes(sizes);
+        TakeSceneSizes(groupScales);
+        SaveSizes(sizes, groupScales);
         Undo.DestroyObjectImmediate(root);
         EditorSceneManager.MarkSceneDirty(scene);
     }
@@ -425,7 +432,7 @@ public static class OceanVizFishSetup
         return new Life(0f, 200f, p.seabed_bound, 2, school ? 12 : 1);   // a species not in the list above
     }
 
-    static int PlaceAll(List<Species> list, Dictionary<string, float> sizes)
+    static int PlaceAll(List<Species> list, Dictionary<string, float> sizes, Dictionary<string, Vector3> groupScales, SceneSizes scene0)
     {
         float amount = LoadAmount();
         GameObject old = GameObject.Find(SceneRootName);
@@ -458,15 +465,22 @@ public static class OceanVizFishSetup
 
             for (int g = 0; g < groups; g++)
             {
-                if (!FindSpot(life.bottom, crawler, top, bottom, half + spread + 1f, bodySize, rng, out Vector3 centre))
+                string groupName = size > 1 ? $"{p.name} school {g + 1}" : $"{p.name} {g + 1}";
+                // the scale you gave this school / animal before (kept exactly); it also needs that much more room
+                Vector3 groupScale = groupScales.TryGetValue(groupName, out Vector3 gs) ? gs : Vector3.one;
+                float gMax = Mathf.Max(groupScale.x, groupScale.y, groupScale.z);
+                Vector3 centre;
+                if (!FindSpot(life.bottom, crawler, top, bottom, (half + spread + 1f) * gMax, bodySize * gMax, rng, out centre)
+                    && !(gMax > 1.001f && FindSpot(life.bottom, crawler, top, bottom, half + spread + 1f, bodySize, rng, out centre)))   // no room for the big one: anywhere it fits at normal size
                 {
                     Debug.LogWarning($"[OceanViz Fish] No room found for a group of {p.name}.");
                     continue;
                 }
 
-                var group = new GameObject(size > 1 ? $"{p.name} school {g + 1}" : $"{p.name} {g + 1}");
+                var group = new GameObject(groupName);
                 group.transform.SetParent(root.transform, false);
                 group.transform.position = centre;
+                group.transform.localScale = groupScale;
                 var school = group.AddComponent<OceanVizSchool>();
                 school.minRealDepth = life.minDepth;
                 school.maxRealDepth = life.maxDepth;
@@ -484,7 +498,10 @@ public static class OceanVizFishSetup
                     var fish = (GameObject)PrefabUtility.InstantiatePrefab(s.prefab, group.transform);
                     fish.transform.SetPositionAndRotation(pos, Quaternion.Euler(0f, yaw + R(rng, -15f, 15f), 0f));
                     float scale = prefabScale * baseScale * R(rng, 0.85f, 1.15f);
-                    fish.transform.localScale = Vector3.one * scale;
+                    Vector3 fishScale = Vector3.one * scale;
+                    // a fish that was here before keeps exactly the size it had
+                    if (scene0.fish.TryGetValue(groupName + "/" + (group.transform.childCount - 1), out Vector3 had)) { fishScale = had; scale = had.x; }
+                    fish.transform.localScale = fishScale;
                     var ovf = fish.GetComponent<OceanVizFish>();
                     if (ovf != null) ovf.placedScale = scale;
                     placed++;
@@ -543,7 +560,46 @@ public static class OceanVizFishSetup
     // ---------------------------------------------------------------- remembering your sizes
     const string SizeFile = RootFolder + "/FishSizes.json";
     [Serializable] class SizeEntry { public string species; public float scale = 1f; }
-    [Serializable] class SizeList { public List<SizeEntry> items = new List<SizeEntry>(); }
+    [Serializable] class GroupEntry { public string group; public float x = 1f, y = 1f, z = 1f; }
+    [Serializable] class SizeList { public List<SizeEntry> items = new List<SizeEntry>(); public List<GroupEntry> groups = new List<GroupEntry>(); }
+
+    /// <summary>The sizes in the scene right now: each fish's own scale (by school name + place in the school).</summary>
+    class SceneSizes { public readonly Dictionary<string, Vector3> fish = new Dictionary<string, Vector3>(); }
+
+    /// <summary>
+    /// Reads the scale of every school / group object in the scene into groupScales (scale 1 removes the entry),
+    /// and returns the size of every fish, so rebuilding can give them back exactly.
+    /// </summary>
+    static SceneSizes TakeSceneSizes(Dictionary<string, Vector3> groupScales)
+    {
+        var result = new SceneSizes();
+        GameObject root = GameObject.Find(SceneRootName);
+        if (root == null) return result;
+        foreach (Transform g in root.transform)
+        {
+            if (g.GetComponent<OceanVizSchool>() == null) continue;
+            if ((g.localScale - Vector3.one).sqrMagnitude > 1e-6f) groupScales[g.name] = g.localScale;
+            else groupScales.Remove(g.name);
+            for (int i = 0; i < g.childCount; i++)
+            {
+                Transform f = g.GetChild(i);
+                if (f.GetComponent<OceanVizFish>() != null) result.fish[g.name + "/" + i] = f.localScale;
+            }
+        }
+        if (groupScales.Count > 0) Debug.Log($"[OceanViz Fish] Keeping the scale of {groupScales.Count} schools / animals you resized.");
+        return result;
+    }
+
+    static Dictionary<string, Vector3> LoadGroupScales()
+    {
+        var groups = new Dictionary<string, Vector3>();
+        if (!File.Exists(SizeFile)) return groups;
+        SizeList list = JsonUtility.FromJson<SizeList>(File.ReadAllText(SizeFile));
+        if (list != null && list.groups != null)
+            foreach (GroupEntry e in list.groups)
+                if (!string.IsNullOrEmpty(e.group) && e.x > 0f && e.y > 0f && e.z > 0f) groups[e.group] = new Vector3(e.x, e.y, e.z);
+        return groups;
+    }
 
     static Dictionary<string, float> LoadSizes()
     {
@@ -556,17 +612,18 @@ public static class OceanVizFishSetup
         return sizes;
     }
 
-    static void SaveSizes(Dictionary<string, float> sizes)
+    static void SaveSizes(Dictionary<string, float> sizes, Dictionary<string, Vector3> groupScales)
     {
         var list = new SizeList();
         foreach (var kv in sizes.OrderBy(k => k.Key)) list.items.Add(new SizeEntry { species = kv.Key, scale = kv.Value });
+        foreach (var kv in groupScales.OrderBy(k => k.Key)) list.groups.Add(new GroupEntry { group = kv.Key, x = kv.Value.x, y = kv.Value.y, z = kv.Value.z });
         File.WriteAllText(SizeFile, JsonUtility.ToJson(list, true));
         AssetDatabase.ImportAsset(SizeFile);
     }
 
     /// <summary>
-    /// Looks at the fish now in the scene: if you resized a species (its fish, or their school object),
-    /// that species' size is updated in 'sizes'.
+    /// Looks at the fish now in the scene: if you resized a species (its fish), that species' size is updated in
+    /// 'sizes' so new fish of it get that size too. (Resized schools are kept by TakeSceneSizes.)
     /// </summary>
     static void RememberSceneSizes(Dictionary<string, float> sizes)
     {
@@ -580,7 +637,7 @@ public static class OceanVizFishSetup
             GameObject source = PrefabUtility.GetCorrespondingObjectFromSource(fish.gameObject);
             string species = source != null ? source.name : fish.name;
             float prefabScale = source != null ? Mathf.Max(0.0001f, source.transform.localScale.x) : 1f;
-            float now = fish.transform.lossyScale.x;
+            float now = fish.transform.localScale.x;   // the school's own scale is kept separately (TakeSceneSizes)
             if (fish.placedScale > 0f) Add(changes, species, now / fish.placedScale);
             else Add(oldFish, species, now / prefabScale);
         }
