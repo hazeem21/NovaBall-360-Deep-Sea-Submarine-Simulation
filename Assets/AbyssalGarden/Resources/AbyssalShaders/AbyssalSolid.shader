@@ -126,6 +126,11 @@ Shader "Abyssal/Solid"
                         alb = lerp(alb, float3(.20, .02, .12) * (.4 + .9 * B.h), mg * .8);
                         flu = mg * .35;
                         alb = lerp(alb, alb * float3(.85, .8, 1.4) + float3(.015, .0, .05), gm.b * .8);
+                        // tropical bay: white-golden sand (rock stays on steep faces)
+                        float3 sandC = lerp(float3(.78, .68, .48), float3(.95, .88, .70), B.h) * (.82 + .3 * C.h);
+                        float bs = gm.g * lerp(.35, 1., flt);
+                        alb = lerp(alb, sandC, bs);
+                        bump *= 1. - .6 * gm.g;
                     }
                     // the deep: cold grey-blue stone, dark basaltic walls, pale ooze on flat ground, glowing veins in the trench
                     if (deep > 0.)

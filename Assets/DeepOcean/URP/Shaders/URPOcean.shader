@@ -87,6 +87,11 @@ Shader "DeepOcean/URP Ocean"
             float4x4 _OceanCabinWorldToLocal;
             float4 _OceanCabinHalfSize;
             float _OceanCabinEnabled;
+            // Dry zones inside buildings (AbyssalGarden DryZone.cs): boxes, world metres.
+            #define AG_MAX_DRY 16
+            float _AG_DryCount;
+            float4x4 _AG_DryW2L[AG_MAX_DRY];
+            float4 _AG_DryHalf[AG_MAX_DRY];
 
             struct Attributes
             {
@@ -170,6 +175,13 @@ Shader "DeepOcean/URP Ocean"
                 {
                     float3 lp = mul(_OceanCabinWorldToLocal, float4(i.positionWS, 1.0)).xyz / max(_OceanCabinHalfSize.xyz, 0.001);
                     if (dot(lp, lp) < 1.0) discard;
+                }
+                // ---- and inside buildings ----
+                for (int k = 0; k < AG_MAX_DRY; k++)
+                {
+                    if (k >= (int)_AG_DryCount) break;
+                    float3 l = abs(mul(_AG_DryW2L[k], float4(i.positionWS, 1.0)).xyz) - _AG_DryHalf[k].xyz;
+                    if (max(l.x, max(l.y, l.z)) < 0.0) discard;
                 }
 
                 // ---- per-pixel normal from the big waves + small ripples ----

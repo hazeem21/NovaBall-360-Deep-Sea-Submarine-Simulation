@@ -9,7 +9,10 @@ namespace AbyssalGarden
         public static float Eval(float px, float py, float pz)
         {
             if (py < Layout.DeepY) return Pit(px, py, pz);
-            float d = Garden(px, py, pz);
+            // Under "Beach_Environment" the garden blends into the tropical bay's seabed (the Blue Hole itself is carved by Pit).
+            float w = Layout.NearBeach(px, pz) ? Layout.BeachBlendAt(px, pz) : 0;
+            float d = w >= 1 ? Layout.BeachGround(px, pz) - py : Garden(px, py, pz);
+            if (w > 0 && w < 1) d = M.Mix(d, Layout.BeachGround(px, pz) - py, w);
             d = Math.Min(d, Pit(px, py, pz));
             return Math.Min(d, 3 - py);
         }

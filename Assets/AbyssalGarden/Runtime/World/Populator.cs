@@ -48,6 +48,7 @@ namespace AbyssalGarden
 
         void Leaf(CellList L, float x, float y, float z, float len, float yaw, float tilt, float wid, float hA, int type, float s1, float s2, float bend)
         {
+            if (WorldContent.Keep != null && !WorldContent.Keep(x, y, z)) return;
             if (type == LeafType.Stem || (nth++ % W.Thin) == 0)
             {
                 var l = L.At(x, y, z);
@@ -154,6 +155,7 @@ namespace AbyssalGarden
 
         void KelpFootprint(float x, float y, float z, float H)
         {
+            if (WorldContent.Keep != null && !WorldContent.Keep(x, y, z)) return;
             int hx = Mathf.RoundToInt((x - WorldContent.VolMin.x) / WorldContent.VCell), hz = Mathf.RoundToInt((z - WorldContent.VolMin.z) / WorldContent.VCell);
             if (hx <= 0 || hz <= 0 || hx >= WorldContent.VX - 1 || hz >= WorldContent.VZ - 1) return;
             int y0 = M.Floor((y - WorldContent.VolMin.y) / WorldContent.VCell), y1 = M.Floor((y + H - WorldContent.VolMin.y) / WorldContent.VCell);
@@ -469,7 +471,9 @@ namespace AbyssalGarden
                 for (int i = 0; i < s[4]; i++) WorldContent.Push8(W.Fish, s[0], s[1], s[2], s[3], rnd(), s[6] * 1.9f / s[3], s[5], ss);
             }
             float[] MANTA = { 1, -28, 3.5f, 14, 3.012f, 0.085f, 3.6f, 0.1f, 49, -31, 24.5f, 5, 0.029f, -0.08f, 3.7f, 0.4f, 0, -14, -80, 34, 0.3f, 0.06f, 5.2f, 0.7f, -50, -18, 20, 26, 5, -0.075f, 3.8f, 0.55f, 10, -16, 86, 26, 2.2f, 0.07f, 4.4f, 0.85f, 20, -11, -20, 46, 4.2f, -0.045f, 5.6f, 0.25f, 300, -22, 0, 120, 1.1f, 0.03f, 5.0f, 0.6f };
-            W.Mantas.AddRange(MANTA);
+            for (int i = 0; i < MANTA.Length; i += 8)
+                if (WorldContent.Keep == null || WorldContent.Keep(MANTA[i], MANTA[i + 1], MANTA[i + 2]))
+                    for (int j = 0; j < 8; j++) W.Mantas.Add(MANTA[i + j]);
 
             // --- drifting particles
             W.Snow = new float[9000 * 4];

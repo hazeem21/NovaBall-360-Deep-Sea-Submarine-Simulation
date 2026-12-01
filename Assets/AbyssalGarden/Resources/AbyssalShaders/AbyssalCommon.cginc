@@ -26,6 +26,8 @@ float _AG_BeamScale;
 float4x4 _OceanCabinWorldToLocal;
 float4 _OceanCabinHalfSize;
 float _OceanCabinEnabled;
+float _AG_Night;           // 0 = full daylight (also when nothing sets it), 1 = no sun or sky light (OceanAtmosphere.Daylight)
+float agDay() { return 1. - saturate(_AG_Night); }
 float _AG_ClipAboveWater;   // 1: draw nothing above the sea surface (the host project draws the surface and the sky)
 float4 _AG_VolMin;
 float4 _AG_VolInv;
@@ -97,7 +99,7 @@ float zone(float3 p) { return lerp(_AG_Sun.w, gmap(p.xz).b, .2); }
 float3 sunE(float y, float z)
 {
     return SUNC * exp(kd(z) * (min(y, 0.) / _AG_Sun.y))
-        * deepAtt(y) * (.5 + .5 * sat(-y / 30.));
+        * deepAtt(y) * (.5 + .5 * sat(-y / 30.)) * agDay();
 }
 
 float3 amb(float3 p, float3 n, float sky, float z)
@@ -111,7 +113,7 @@ float3 amb(float3 p, float3 n, float sky, float z)
         * 1.3
         * (.55 + .45 * sat(-p.y / 30.))
         + float3(.003, .010, .016))
-        * deepAtt(p.y)
+        * deepAtt(p.y) * agDay()
         + _AG_Deep.y * float3(.10, .25, .55) * (.4 + .6 * up);
 }
 
@@ -122,7 +124,7 @@ float3 side(float3 p, float3 n, float open, float z)
         * deepAtt(p.y)
         * open
         * (1. - abs(n.y))
-        * .7;
+        * .7 * agDay();
 }
 
 // soft sun shadow from the skylight volume
@@ -203,7 +205,7 @@ float3 fogIn(float3 ro, float3 rd, float d, float z)
     float m2 = mu * mu;
 
     return lerp(_AG_WaterCol.rgb, PCOL, z)
-        * s * I * (1.22 + .3 * m2 * m2)
+        * s * I * (1.22 + .3 * m2 * m2) * agDay()
         + _AG_Deep.y * float3(.02, .06, .14) * (1. - exp(-s * d));
 }
 
@@ -300,9 +302,28 @@ float3 lampAt(float3 p, float3 n, float3 V, float gloss, out float3 spec)
     return E;
 }
 
-// ---- clipping: inside the submarine cabin, and (optionally) above the sea surface
+// ---- dry zones (DryZone.cs): boxes of air inside buildings, in world metres. Set as globals every frame.
+#define AG_MAX_DRY 16
+float _AG_DryCount;
+float4x4 _AG_DryW2L[AG_MAX_DRY];
+float4 _AG_DryHalf[AG_MAX_DRY];
+// Signed distance to the nearest dry zone (world metres): < 0 inside one.
+float dryDist(float3 worldPos)
+{
+    float d = 1e5;
+    for (int k = 0; k < AG_MAX_DRY; k++)
+    {
+        if (k >= (int)_AG_DryCount) break;
+        float3 l = abs(mul(_AG_DryW2L[k], float4(worldPos, 1.)).xyz) - _AG_DryHalf[k].xyz;
+        d = min(d, max(l.x, max(l.y, l.z)));
+    }
+    return d;
+}
+
+// ---- clipping: inside the submarine cabin and the dry zones, and (optionally) above the sea surface
 // Every Abyssal shader feeds this into SV_ClipDistance0, so a negative value hides that part.
-float cabinClip(float3 wp)
+// Without the dry zones (the light shafts test those per ray with dryRay / inDry, which is much cheaper).
+float cabinClipNoDry(float3 wp)
 {
     // Rock / plants poking out of the sea: the underwater lighting can't draw them in the open air
     // (they would show as a flat blue band on the horizon), so they are cut off at the water line.
@@ -314,6 +335,33 @@ float cabinClip(float3 wp)
         / max(_OceanCabinHalfSize.xyz, 1e-3);
 
     return min(length(l) - 1., water);
+}
+float cabinClip(float3 wp)
+{
+    float c = cabinClipNoDry(wp);
+    return _AG_DryCount > .5 ? min(c, dryDist(wp * agS())) : c;
+}
+
+// The stretch [x, y] of a ray (design-space origin + direction, distance t in design units) inside each dry zone.
+void dryRay(float3 ro, float3 rd, out float2 iv[AG_MAX_DRY])
+{
+    float S = agS();
+    for (int k = 0; k < AG_MAX_DRY; k++)
+    {
+        iv[k] = float2(1e9, -1e9);
+        if (k >= (int)_AG_DryCount) continue;
+        float3 o = mul(_AG_DryW2L[k], float4(ro * S, 1.)).xyz, d = mul((float3x3)_AG_DryW2L[k], rd * S);
+        float3 inv = 1. / (abs(d) > 1e-6 ? d : 1e-6);
+        float3 t0 = (-_AG_DryHalf[k].xyz - o) * inv, t1 = (_AG_DryHalf[k].xyz - o) * inv;
+        float3 lo = min(t0, t1), hi = max(t0, t1);
+        iv[k] = float2(max(lo.x, max(lo.y, lo.z)), min(hi.x, min(hi.y, hi.z)));
+    }
+}
+float inDry(float t, float2 iv[AG_MAX_DRY])
+{
+    float r = 0.;
+    for (int k = 0; k < AG_MAX_DRY; k++) { if (k >= (int)_AG_DryCount) break; r = max(r, step(iv[k].x, t) * step(t, iv[k].y)); }
+    return r;
 }
 
 // ---- hydrothermal vents

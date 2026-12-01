@@ -27,7 +27,7 @@ Material:
     m_Floats:
     - _DepthMaxDistance: 8
     - _FoamAmount: 0.15
-    - _OceanTime: 13212.679
+    - _OceanTime: 2738.3635
     - _ReflectionBoost: 0.028
     - _ReflectionStrength: 0.8
     - _RefractionStrength: 0.0206
@@ -38,13 +38,13 @@ Material:
     - _SunGlint: 2.27
     - _WaveMaxHeight: 0.6867536
     m_Colors:
-    - _DeepColor: {r: 0.02, g: 0.10999962, b: 0.19999963, a: 1}
+    - _DeepColor: {r: 0.02, g: 0.10999911, b: 0.19999915, a: 1}
     - _FoamColor: {r: 0.9, g: 0.95, b: 1, a: 1}
     - _HorizonColor: {r: 0.75, g: 0.85, b: 0.93, a: 1}
-    - _ScatterColor: {r: 0.09999963, g: 0.5499999, b: 0.5, a: 1}
-    - _ShallowColor: {r: 0.19999963, g: 0.62, b: 0.62, a: 1}
+    - _ScatterColor: {r: 0.09999914, g: 0.5499999, b: 0.5, a: 1}
+    - _ShallowColor: {r: 0.19999915, g: 0.62, b: 0.62, a: 1}
     - _SkyColor: {r: 0.34999996, g: 0.58, b: 0.85, a: 1}
-    - _UnderwaterColor: {r: 0.0013117, g: 0.0052468, b: 0.013116999, a: 1}
+    - _UnderwaterColor: {r: 0.06702202, g: 0.31808808, b: 0.50511, a: 1}
     - _WaveA: {r: 1, g: 0.2, b: 0.03, a: 80}
     - _WaveB: {r: 0.3, g: 1, b: 0.025, a: 45}
     - _WaveC: {r: 1, g: 1, b: 0.025, a: 22}
