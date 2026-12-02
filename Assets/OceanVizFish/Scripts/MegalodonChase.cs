@@ -35,6 +35,10 @@ public class MegalodonChase : MonoBehaviour
     public bool useNavMesh = true;
     [Tooltip("How often (seconds) the route around the rock is worked out again while hunting.")]
     public float rerouteEvery = 1f;
+    [Tooltip("Only hunts while the submarine is at most this far (real ocean metres) above the shallowest depth the " +
+             "megalodon lives at (its school's Min Real Depth). Shallower than that, it ignores the lights and goes " +
+             "back down, so it is never met in the sunlight zone.")]
+    public float maxChaseAboveHabitat = 300f;
 
     [Header("Read-only (for checking)")]
     [SerializeField] string state = "Roaming";
@@ -52,7 +56,19 @@ public class MegalodonChase : MonoBehaviour
     readonly List<Vector3> route = new List<Vector3>();     // NavMesh route around the rock to the submarine
     int routeIndex;
 
-    public bool IsHunting => mode == Mode.Hunting;   // ExtraOceanSounds roars and growls while this is true
+    public bool IsHunting => mode == Mode.Hunting;
+
+    /// <summary>OceanVizEcosystem moved or pooled this megalodon: forget the hunt and the way back.</summary>
+    public void ResetChase()
+    {
+        mode = Mode.Roaming;
+        state = "Roaming";
+        wake.Clear(); wayBack.Clear(); route.Clear();
+        routeIndex = 0;
+        lastSeen = lastLightsOn = -999f;
+        canSee = false;
+        if (school != null) school.EndOverride();
+    }   // ExtraOceanSounds roars and growls while this is true
 
     void Awake()
     {
@@ -75,7 +91,9 @@ public class MegalodonChase : MonoBehaviour
         Vector3 me = school.Centre;
         Vector3 sub = subBody != null ? subBody.worldCenterOfMass : submarine.transform.position;
         distanceToSubmarine = Vector3.Distance(me, sub);
-        bool lightsOn = submarine.headlightsOn;
+        // Too shallow for it: the submarine's lights don't tempt it out of its own deep water.
+        bool inReach = AbyssalGarden.DepthZones.RealDepth(sub.y) >= school.minRealDepth - maxChaseAboveHabitat;
+        bool lightsOn = submarine.headlightsOn && inReach;
         if (lightsOn) lastLightsOn = Time.time;
 
         // Can it see the lights? (4 times a second; the check walks through the rock formula along the way)
@@ -86,7 +104,7 @@ public class MegalodonChase : MonoBehaviour
             if (canSee) { lastSeen = Time.time; lastSeenAt = sub; }
         }
 
-        bool hunt = Time.time - lastSeen < giveUpAfter && Time.time - lastLightsOn < memory;
+        bool hunt = inReach && Time.time - lastSeen < giveUpAfter && Time.time - lastLightsOn < memory;
         if (hunt)
         {
             if (mode != Mode.Hunting) { mode = Mode.Hunting; Debug.Log("[Megalodon] It has seen your lights!"); }

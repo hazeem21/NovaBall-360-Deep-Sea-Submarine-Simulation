@@ -1,4 +1,4 @@
-// Upgrade NOTE: replaced '_Object2World' with 'unity_ObjectToWorld'
+﻿// Upgrade NOTE: replaced '_Object2World' with 'unity_ObjectToWorld'
 // Upgrade NOTE: replaced '_World2Object' with 'unity_WorldToObject'
 // Upgrade NOTE: replaced 'mul(UNITY_MATRIX_MVP,*)' with 'UnityObjectToClipPos(*)'
 
@@ -36,9 +36,7 @@ Shader "LemonSpawn/VolumetricClouds" {
 		Pass
 	{
 
-		// URP + VR (single-pass instanced): drawn by URP as an unlit pass; the sun comes from _VC_SunDir
-		// (set by VolCloudsSky.cs from the scene's Sun), not the built-in pipeline's light.
-		Tags{ "LightMode" = "SRPDefaultUnlit" }
+		Tags{ "LightMode" = "ForwardBase" }
 
 		CGPROGRAM
 
@@ -48,10 +46,11 @@ Shader "LemonSpawn/VolumetricClouds" {
 
 		#pragma vertex vert
 		#pragma fragment frag
-		#pragma multi_compile_instancing
+		#pragma multi_compile_fwdbase
 
 
 		#include "UnityCG.cginc"
+		#include "AutoLight.cginc"
 
 
 		struct vertexInput {
@@ -59,7 +58,6 @@ Shader "LemonSpawn/VolumetricClouds" {
 			float4 texcoord : TEXCOORD0;
 			float3 normal : NORMAL;
 			float4 tangent : TANGENT;
-			UNITY_VERTEX_INPUT_INSTANCE_ID
 		};
 
 		struct v2f
@@ -68,7 +66,6 @@ Shader "LemonSpawn/VolumetricClouds" {
 			float2 texcoord : TEXCOORD0;
 			float3 normal : TEXCOORD1;
 			float3 worldPosition : TEXCOORD2;
-			UNITY_VERTEX_OUTPUT_STEREO
 		};
 
 		float4 _H;
@@ -87,13 +84,10 @@ Shader "LemonSpawn/VolumetricClouds" {
 		float _YShift;
 		float _ZShift;
 		float _CloudTime;
-		float4 _VC_SunDir;   // xyz: direction TO the sun (world), set by VolCloudsSky.cs
 
 		v2f vert(vertexInput v)
 		{
 			v2f o;
-			UNITY_SETUP_INSTANCE_ID(v);
-			UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(o);
 
 			float4x4 modelMatrix = unity_ObjectToWorld;
 			float4x4 modelMatrixInverse = unity_WorldToObject;
@@ -172,9 +166,8 @@ Shader "LemonSpawn/VolumetricClouds" {
 		} 
 
 		fixed4 frag(v2f IN) : COLOR{
-			UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(IN);   // the right eye's camera position in VR
 
-			float3 lightDirection = dot(_VC_SunDir.xyz, _VC_SunDir.xyz) > 0.0001 ? normalize(_VC_SunDir.xyz) : normalize(float3(0.3, 0.8, -0.3));
+			float3 lightDirection = normalize(_WorldSpaceLightPos0);
 
 			float3 viewDirection = normalize(
 				_WorldSpaceCameraPos - IN.worldPosition.xyz)*-1;
@@ -205,7 +198,7 @@ Shader "LemonSpawn/VolumetricClouds" {
 			float detail = clamp(2*100000.0/length(t0*viewDirection), 50, _MaxDetail*200);
 			float dist = length(t0*viewDirection);
 			float sub = clamp(_CloudDistance*dist*0.002 - 0.2, 0,1);
-			float4 c = float4(0, 0, 0, 0);
+			float4 c;
 			if (sub<0.99) 
 				c = rayCast(startPos, endPos, viewDirection, detail, lightDirection, h, _CloudColor.xyz, _WorldSpaceCameraPos, light);
 			c.a-=sub;

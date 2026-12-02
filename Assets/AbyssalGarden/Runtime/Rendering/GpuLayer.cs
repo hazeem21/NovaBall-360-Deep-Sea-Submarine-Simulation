@@ -66,14 +66,22 @@ namespace AbyssalGarden
                 k += m;
             }
             cStart = starts.ToArray(); cCount = counts.ToArray(); cBounds = bounds.ToArray();
-            float S = Layout.Scale;
             wBounds = new Bounds[cBounds.Length];
-            for (int i = 0; i < cBounds.Length; i++) wBounds[i] = new Bounds(cBounds[i].center * S, cBounds[i].size * S);
+            UpdateWorldBounds();
             int nn = Math.Max(n, 1);
             buffer = leaves ? new GraphicsBuffer(GraphicsBuffer.Target.Structured, nn, 36)
                             : new GraphicsBuffer(GraphicsBuffer.Target.Structured, nn * src.stride / 4, 16);
             buffer.SetData(data);
             material.SetBuffer(bufferName, buffer);
+        }
+
+        Vector3 wOrigin;
+        // Culling boxes in world space (design * Scale + Origin); redone when the garden is moved.
+        void UpdateWorldBounds()
+        {
+            float S = Layout.Scale; Vector3 o = Layout.Origin;
+            for (int i = 0; i < cBounds.Length; i++) wBounds[i] = new Bounds(cBounds[i].center * S + o, cBounds[i].size * S);
+            wOrigin = o;
         }
 
         static float BoxDistance(Vector3 p, Bounds b)
@@ -86,7 +94,8 @@ namespace AbyssalGarden
         public void Draw(Camera cam, Plane[] planes, float det, int layer)
         {
             if (count == 0 || bands == null) return;
-            Vector3 cp = cam.transform.position / Layout.Scale;   // distance bands in design space
+            if (Layout.Origin != wOrigin) UpdateWorldBounds();
+            Vector3 cp = Layout.ToDesign(cam.transform.position);   // distance bands in design space
             float s = scaleWithDetail ? det : 1;
             int run = -1, runEnd = -1, runBand = -1, used = 0;
             Bounds rb = default;
@@ -131,7 +140,7 @@ namespace AbyssalGarden
         public readonly int vertexCount, count;
         readonly GraphicsBuffer buffer;
         readonly MaterialPropertyBlock mpb = new MaterialPropertyBlock();
-        public Bounds bounds = new Bounds(new Vector3(240, -280, 8), new Vector3(1000, 700, 520));   // garden + Blue Hole + beach
+        public Bounds bounds = new Bounds(new Vector3(140, -280, 0), new Vector3(800, 700, 500));
         public int kind;
 
         public GpuBatch(Material mat, Mesh mesh, int vertexCount, List<float> data, int floatsPerInstance, string bufferName, int kind)
@@ -152,7 +161,7 @@ namespace AbyssalGarden
         {
             if (count == 0) return;
             float S = Layout.Scale;
-            var rp = new RenderParams(material) { worldBounds = new Bounds(bounds.center * S, bounds.size * S), matProps = mpb, camera = cam, layer = layer, shadowCastingMode = ShadowCastingMode.Off, receiveShadows = false };
+            var rp = new RenderParams(material) { worldBounds = new Bounds(bounds.center * S + Layout.Origin, bounds.size * S), matProps = mpb, camera = cam, layer = layer, shadowCastingMode = ShadowCastingMode.Off, receiveShadows = false };
             if (mesh != null) Graphics.RenderMeshPrimitives(rp, mesh, 0, count);
             else Graphics.RenderPrimitives(rp, MeshTopology.Triangles, vertexCount, count);
         }

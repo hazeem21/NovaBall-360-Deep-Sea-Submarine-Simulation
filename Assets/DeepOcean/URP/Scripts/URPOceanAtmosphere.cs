@@ -176,6 +176,8 @@ public class URPOceanAtmosphere : MonoBehaviour
         float waterY = ocean != null ? ocean.GetWaterHeight(camPos.x, camPos.z) : scaleSettings.surfaceY;
         if (!cameraUnderwater && camPos.y < waterY - waterlineBuffer) cameraUnderwater = true;
         else if (cameraUnderwater && camPos.y > waterY + waterlineBuffer) cameraUnderwater = false;
+        // Inside a dry room of a building (OceanDryZones) you are in air, even below the water line.
+        if (cameraUnderwater && OceanDryZones.Contains(camPos)) cameraUnderwater = false;
 
         // Fade smoothly (like water washing over a lens) instead of switching instantly.
         float dt = Application.isPlaying ? Time.deltaTime : 0.02f;

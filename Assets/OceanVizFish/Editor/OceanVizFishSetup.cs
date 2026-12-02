@@ -21,13 +21,10 @@ using Object = UnityEngine.Object;
 /// added too, using its settings from ExtraSpecies below. The model may be model.glb or any .glb / .fbx in the folder,
 /// and the textures are found by name (BaseColor / Normal / Metal(lic/ness) / Roughness / Emission / Emissive).
 ///
-/// YOUR SIZES ARE KEPT: running it again never changes how big your animals are.
-///  - every school / group object keeps its own scale (by its name, e.g. "Megalodon 1" or "Cod school 3"),
-///  - every fish already in the scene keeps its exact size,
-///  - a species you resized (its fish in the scene, or the prefab in Assets/OceanVizFish/Prefabs: its root or its
-///    "Model") gives new fish of that species the same size.
-/// Species sizes and group scales are saved in Assets/OceanVizFish/FishSizes.json, so Remove + Add brings them back
-/// too (delete a line there, or the file, to go back to the original size).
+/// YOUR SIZES ARE KEPT: before rebuilding, it looks at how big you made each species (resizing fish or a school in
+/// the scene, or the prefab in Assets/OceanVizFish/Prefabs: its root or its "Model") and uses that size again.
+/// Scene sizes are saved per species in Assets/OceanVizFish/FishSizes.json (delete a line there, or the file,
+/// to go back to the original size).
 /// </summary>
 public static class OceanVizFishSetup
 {
@@ -70,12 +67,10 @@ public static class OceanVizFishSetup
         try
         {
             Dictionary<string, float> sizes = LoadSizes();
-            Dictionary<string, Vector3> groupScales = LoadGroupScales();
             RememberSceneSizes(sizes);   // before anything is replaced
-            SceneSizes scene0 = TakeSceneSizes(groupScales);
-            SaveSizes(sizes, groupScales);
+            SaveSizes(sizes);
             List<Species> species = PrepareAll();
-            int count = PlaceAll(species, sizes, groupScales, scene0);
+            int count = PlaceAll(species, sizes);
             EditorSceneManager.MarkSceneDirty(scene);
             EditorUtility.DisplayDialog("OceanViz Fish",
                 $"Added {count} animals of {species.Count} species under '{SceneRootName}'.\n\nPress Ctrl+S to save the scene.", "OK");
@@ -98,10 +93,8 @@ public static class OceanVizFishSetup
         if (root == null) { EditorUtility.DisplayDialog("OceanViz Fish", "This scene has no OceanViz fish.", "OK"); return; }
         var scene = root.scene;
         Dictionary<string, float> sizes = LoadSizes();
-        Dictionary<string, Vector3> groupScales = LoadGroupScales();
         RememberSceneSizes(sizes);   // so adding them again later brings back your sizes
-        TakeSceneSizes(groupScales);
-        SaveSizes(sizes, groupScales);
+        SaveSizes(sizes);
         Undo.DestroyObjectImmediate(root);
         EditorSceneManager.MarkSceneDirty(scene);
     }
@@ -229,6 +222,12 @@ public static class OceanVizFishSetup
                 float longest = Mathf.Max(raw.size.x, raw.size.y, raw.size.z);
                 if (longest > 0.0001f) body.transform.localScale *= targetLength / longest;
             }
+            // Models exported from Maya/Blender can carry their scene camera (e.g. the Angler Fish's "persp1") or lights.
+            // A camera inside a fish takes over the screen when the fish spawns, so remove them.
+            foreach (var c in body.GetComponentsInChildren<Camera>(true)) Object.DestroyImmediate(c.gameObject);
+            foreach (var l in body.GetComponentsInChildren<Light>(true)) Object.DestroyImmediate(l.gameObject);
+            foreach (var a in body.GetComponentsInChildren<AudioListener>(true)) Object.DestroyImmediate(a);
+
             foreach (Renderer r in body.GetComponentsInChildren<Renderer>(true))
             {
                 r.sharedMaterials = Enumerable.Repeat(mat, Mathf.Max(1, r.sharedMaterials.Length)).ToArray();
@@ -363,6 +362,7 @@ public static class OceanVizFishSetup
         int total = 0;
         foreach (var kv in Lives)
         {
+            if (ModelPath(SpeciesFolder + "/" + kv.Key) == null) continue;   // no model yet (the deep-sea slots)
             Population(kv.Key, kv.Value.groups, kv.Value.size, amount, out int g, out int n);
             total += g * n;
         }
@@ -423,6 +423,17 @@ public static class OceanVizFishSetup
         { "Myctophids",                new Life(  200,   1500, false,      3,    30) },   // lanternfish: the twilight zone
         { "Megalodon",                 new Life( 1000,  11000, false,      2,     1) },
         { "Angler Fish",               new Life( 1000,   4500, false,     12,     1) },   // your own species: lone hunters of the midnight zone   // The Meg: two of them, deep, below the thermocline
+
+        // Deep-sea species ready for your own models: put a model (.glb / .fbx, textures optional) in
+        // Assets/OceanVizFish/Species/<name>/ and run Add All Fish To Open Scene. Depths are their real ranges.
+        { "Hatchetfish",               new Life(  200,   1500, false,      3,    20) },   // Argyropelecus: twilight zone, in loose schools
+        { "Gulper Eel",                new Life(  500,   3000, false,      4,     1) },   // Eurypharynx: lone, mostly midnight zone
+        { "Vampire Squid",             new Life(  600,   1200, false,      3,     1) },   // Vampyroteuthis: the oxygen-minimum layer
+        { "Dumbo Octopus",             new Life( 1000,   7000, true,       4,     1) },   // Grimpoteuthis: hovers just above the abyssal floor
+        { "Tripod Fish",               new Life( 1000,   6000, true,       5,     1) },   // Bathypterois: stands on its fins on the seabed
+        { "Sea Cucumber",              new Life( 4000,  10000, true,       5,     1) },   // abyssal and hadal floor (e.g. Enypniastes, Scotoplanes)
+        { "Hadal Snailfish",           new Life( 6000,   8200, true,       4,     6) },   // Pseudoliparis swirei: the deepest fish known (about 8,200 m)
+        { "Amphipod",                  new Life( 6000,  10900, true,       4,    25) },   // Hirondellea gigas: swarms at the bottom of the trench
     };
 
     static Life LifeOf(Preset p)
@@ -432,13 +443,18 @@ public static class OceanVizFishSetup
         return new Life(0f, 200f, p.seabed_bound, 2, school ? 12 : 1);   // a species not in the list above
     }
 
-    static int PlaceAll(List<Species> list, Dictionary<string, float> sizes, Dictionary<string, Vector3> groupScales, SceneSizes scene0)
+    static int PlaceAll(List<Species> list, Dictionary<string, float> sizes)
     {
         float amount = LoadAmount();
         GameObject old = GameObject.Find(SceneRootName);
+        // Keep your OceanVizEcosystem settings (observation radius, limits...) when the fish are rebuilt.
+        var oldEco = old != null ? old.GetComponent<OceanVizEcosystem>() : null;
+        string ecoSettings = oldEco != null ? EditorJsonUtility.ToJson(oldEco) : null;
         if (old != null) Undo.DestroyObjectImmediate(old);
         var root = new GameObject(SceneRootName);
         Undo.RegisterCreatedObjectUndo(root, "Add OceanViz Fish");
+        var eco = root.AddComponent<OceanVizEcosystem>();   // keeps life around the submarine (pooling, depth, view)
+        if (ecoSettings != null) EditorJsonUtility.FromJsonOverwrite(ecoSettings, eco);
 
         var rng = new System.Random(LayoutSeed);
         int placed = 0;
@@ -465,22 +481,15 @@ public static class OceanVizFishSetup
 
             for (int g = 0; g < groups; g++)
             {
-                string groupName = size > 1 ? $"{p.name} school {g + 1}" : $"{p.name} {g + 1}";
-                // the scale you gave this school / animal before (kept exactly); it also needs that much more room
-                Vector3 groupScale = groupScales.TryGetValue(groupName, out Vector3 gs) ? gs : Vector3.one;
-                float gMax = Mathf.Max(groupScale.x, groupScale.y, groupScale.z);
-                Vector3 centre;
-                if (!FindSpot(life.bottom, crawler, top, bottom, (half + spread + 1f) * gMax, bodySize * gMax, rng, out centre)
-                    && !(gMax > 1.001f && FindSpot(life.bottom, crawler, top, bottom, half + spread + 1f, bodySize, rng, out centre)))   // no room for the big one: anywhere it fits at normal size
+                if (!FindSpot(life.bottom, crawler, top, bottom, half + spread + 1f, bodySize, rng, out Vector3 centre))
                 {
                     Debug.LogWarning($"[OceanViz Fish] No room found for a group of {p.name}.");
                     continue;
                 }
 
-                var group = new GameObject(groupName);
+                var group = new GameObject(size > 1 ? $"{p.name} school {g + 1}" : $"{p.name} {g + 1}");
                 group.transform.SetParent(root.transform, false);
                 group.transform.position = centre;
-                group.transform.localScale = groupScale;
                 var school = group.AddComponent<OceanVizSchool>();
                 school.minRealDepth = life.minDepth;
                 school.maxRealDepth = life.maxDepth;
@@ -498,10 +507,7 @@ public static class OceanVizFishSetup
                     var fish = (GameObject)PrefabUtility.InstantiatePrefab(s.prefab, group.transform);
                     fish.transform.SetPositionAndRotation(pos, Quaternion.Euler(0f, yaw + R(rng, -15f, 15f), 0f));
                     float scale = prefabScale * baseScale * R(rng, 0.85f, 1.15f);
-                    Vector3 fishScale = Vector3.one * scale;
-                    // a fish that was here before keeps exactly the size it had
-                    if (scene0.fish.TryGetValue(groupName + "/" + (group.transform.childCount - 1), out Vector3 had)) { fishScale = had; scale = had.x; }
-                    fish.transform.localScale = fishScale;
+                    fish.transform.localScale = Vector3.one * scale;
                     var ovf = fish.GetComponent<OceanVizFish>();
                     if (ovf != null) ovf.placedScale = scale;
                     placed++;
@@ -521,7 +527,8 @@ public static class OceanVizFishSetup
             {
                 // the seabed is in the kelp garden (the Blue Hole is a shaft with its floor 420 m down)
                 float S = AbyssalGarden.Layout.Scale;   // the Abyssal world's World Scale
-                float x = R(rng, -90f, 90f) * S, z = R(rng, -110f, 140f) * S;
+                Vector3 o = AbyssalGarden.Layout.Origin;   // where the garden has been moved to
+                float x = R(rng, -90f, 90f) * S + o.x, z = R(rng, -110f, 140f) * S + o.z;
                 if (!OceanVizWorld.FloorBelow(x, z, top, bottom, out float floor)) continue;
                 float height = crawler ? size.y * 0.5f + 0.3f : R(rng, 0.5f + half, 3f + half * 2f);
                 p = new Vector3(x, Mathf.Min(floor + height, top), z);
@@ -531,7 +538,8 @@ public static class OceanVizFishSetup
             {
                 // the whole scene: kelp garden, the passage east and the Blue Hole
                 float S = AbyssalGarden.Layout.Scale;
-                p = new Vector3(R(rng, -170f, 470f) * S, R(rng, bottom, top), R(rng, -170f, 190f) * S);
+                Vector3 o = AbyssalGarden.Layout.Origin;
+                p = new Vector3(R(rng, -170f, 470f) * S + o.x, R(rng, bottom, top), R(rng, -170f, 190f) * S + o.z);
                 if (OceanVizWorld.IsOpenWater(p, margin)) return true;
             }
         }
@@ -560,46 +568,7 @@ public static class OceanVizFishSetup
     // ---------------------------------------------------------------- remembering your sizes
     const string SizeFile = RootFolder + "/FishSizes.json";
     [Serializable] class SizeEntry { public string species; public float scale = 1f; }
-    [Serializable] class GroupEntry { public string group; public float x = 1f, y = 1f, z = 1f; }
-    [Serializable] class SizeList { public List<SizeEntry> items = new List<SizeEntry>(); public List<GroupEntry> groups = new List<GroupEntry>(); }
-
-    /// <summary>The sizes in the scene right now: each fish's own scale (by school name + place in the school).</summary>
-    class SceneSizes { public readonly Dictionary<string, Vector3> fish = new Dictionary<string, Vector3>(); }
-
-    /// <summary>
-    /// Reads the scale of every school / group object in the scene into groupScales (scale 1 removes the entry),
-    /// and returns the size of every fish, so rebuilding can give them back exactly.
-    /// </summary>
-    static SceneSizes TakeSceneSizes(Dictionary<string, Vector3> groupScales)
-    {
-        var result = new SceneSizes();
-        GameObject root = GameObject.Find(SceneRootName);
-        if (root == null) return result;
-        foreach (Transform g in root.transform)
-        {
-            if (g.GetComponent<OceanVizSchool>() == null) continue;
-            if ((g.localScale - Vector3.one).sqrMagnitude > 1e-6f) groupScales[g.name] = g.localScale;
-            else groupScales.Remove(g.name);
-            for (int i = 0; i < g.childCount; i++)
-            {
-                Transform f = g.GetChild(i);
-                if (f.GetComponent<OceanVizFish>() != null) result.fish[g.name + "/" + i] = f.localScale;
-            }
-        }
-        if (groupScales.Count > 0) Debug.Log($"[OceanViz Fish] Keeping the scale of {groupScales.Count} schools / animals you resized.");
-        return result;
-    }
-
-    static Dictionary<string, Vector3> LoadGroupScales()
-    {
-        var groups = new Dictionary<string, Vector3>();
-        if (!File.Exists(SizeFile)) return groups;
-        SizeList list = JsonUtility.FromJson<SizeList>(File.ReadAllText(SizeFile));
-        if (list != null && list.groups != null)
-            foreach (GroupEntry e in list.groups)
-                if (!string.IsNullOrEmpty(e.group) && e.x > 0f && e.y > 0f && e.z > 0f) groups[e.group] = new Vector3(e.x, e.y, e.z);
-        return groups;
-    }
+    [Serializable] class SizeList { public List<SizeEntry> items = new List<SizeEntry>(); }
 
     static Dictionary<string, float> LoadSizes()
     {
@@ -612,18 +581,17 @@ public static class OceanVizFishSetup
         return sizes;
     }
 
-    static void SaveSizes(Dictionary<string, float> sizes, Dictionary<string, Vector3> groupScales)
+    static void SaveSizes(Dictionary<string, float> sizes)
     {
         var list = new SizeList();
         foreach (var kv in sizes.OrderBy(k => k.Key)) list.items.Add(new SizeEntry { species = kv.Key, scale = kv.Value });
-        foreach (var kv in groupScales.OrderBy(k => k.Key)) list.groups.Add(new GroupEntry { group = kv.Key, x = kv.Value.x, y = kv.Value.y, z = kv.Value.z });
         File.WriteAllText(SizeFile, JsonUtility.ToJson(list, true));
         AssetDatabase.ImportAsset(SizeFile);
     }
 
     /// <summary>
-    /// Looks at the fish now in the scene: if you resized a species (its fish), that species' size is updated in
-    /// 'sizes' so new fish of it get that size too. (Resized schools are kept by TakeSceneSizes.)
+    /// Looks at the fish now in the scene: if you resized a species (its fish, or their school object),
+    /// that species' size is updated in 'sizes'.
     /// </summary>
     static void RememberSceneSizes(Dictionary<string, float> sizes)
     {
@@ -637,7 +605,7 @@ public static class OceanVizFishSetup
             GameObject source = PrefabUtility.GetCorrespondingObjectFromSource(fish.gameObject);
             string species = source != null ? source.name : fish.name;
             float prefabScale = source != null ? Mathf.Max(0.0001f, source.transform.localScale.x) : 1f;
-            float now = fish.transform.localScale.x;   // the school's own scale is kept separately (TakeSceneSizes)
+            float now = fish.transform.lossyScale.x;
             if (fish.placedScale > 0f) Add(changes, species, now / fish.placedScale);
             else Add(oldFish, species, now / prefabScale);
         }
@@ -677,6 +645,14 @@ public static class OceanVizFishSetup
     static readonly Dictionary<string, float> ExtraLength = new Dictionary<string, float>
     {
         { "Angler Fish", 0.8f },
+        { "Hatchetfish", 0.08f },
+        { "Gulper Eel", 0.8f },
+        { "Vampire Squid", 0.3f },
+        { "Dumbo Octopus", 0.3f },
+        { "Tripod Fish", 0.35f },
+        { "Sea Cucumber", 0.25f },
+        { "Hadal Snailfish", 0.25f },
+        { "Amphipod", 0.05f },
     };
 
     // How much to turn the model (degrees around Y) so its HEAD points forward (+Z).
@@ -699,6 +675,27 @@ public static class OceanVizFishSetup
             bone_animated = true, seabed_bound = false,
             tags = new[] { "lone", "predator", "deep" }, habitats = new string[0],
         };
+
+        // The deep-sea species in the list above (only added when you give them a model folder).
+        // name, swim speed (m/s), animation speed, crawls on the seabed
+        var deep = new (string name, float speed, float anim, bool crawler)[]
+        {
+            ("Hatchetfish", 0.5f, 4f, false), ("Gulper Eel", 0.3f, 1.2f, false), ("Vampire Squid", 0.35f, 1.5f, false),
+            ("Dumbo Octopus", 0.25f, 1.2f, false), ("Tripod Fish", 0.15f, 1f, false), ("Sea Cucumber", 0.05f, 0.5f, true),
+            ("Hadal Snailfish", 0.3f, 2f, false), ("Amphipod", 0.3f, 6f, false),
+        };
+        foreach (var d in deep)
+            yield return new Preset
+            {
+                name = d.name,
+                move_speed = d.speed, animation_speed = d.anim, sine_wavelength = 1f,
+                positive_y_clip = 1f, negative_y_clip = 1f,
+                // a rigged model plays its own animation; a plain mesh just glides (no shader wave)
+                sine_deformation_amplitude = new V3(), secondary_2_animation_amplitude = new V3(), side_to_side_amplitude = new V3(),
+                yaw_amplitude = new V3(), rolling_spine_amplitude = new V3(),
+                bone_animated = true, seabed_bound = d.crawler,
+                tags = new[] { "deep" }, habitats = new string[0],
+            };
     }
 
     /// <summary>The species' 3D model: model.glb, otherwise the first .glb / .gltf / .fbx in its folder. Null if none.</summary>

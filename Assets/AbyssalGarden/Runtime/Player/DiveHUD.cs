@@ -79,7 +79,7 @@ namespace AbyssalGarden
                 float yy = by + bh * Mathf.InverseLerp(0, -575, DepthZones.All[i].top);
                 GUI.color = new Color(1, 1, 1, 0.35f); GUI.DrawTexture(new Rect(bx - 6, yy, 16, 1), Texture2D.whiteTexture);
             }
-            GUI.color = new Color(.6f, .95f, 1f, 0.95f); GUI.DrawTexture(new Rect(bx - 4, by + bh * Mathf.InverseLerp(0, -575, p.y / Layout.Scale) - 2, 12, 4), Texture2D.whiteTexture);
+            GUI.color = new Color(.6f, .95f, 1f, 0.95f); GUI.DrawTexture(new Rect(bx - 4, by + bh * Mathf.InverseLerp(0, -575, Layout.DesignY(p.y)) - 2, 12, 4), Texture2D.whiteTexture);
             GUI.color = Color.white;
             // zone banner
             float ba = 1 - Mathf.Clamp01((Time.unscaledTime - bannerT - 3f) / 1.5f);

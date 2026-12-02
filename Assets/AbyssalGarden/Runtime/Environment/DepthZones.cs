@@ -32,11 +32,11 @@ namespace AbyssalGarden
         // (as the camera / submarine has it) and work at any World Scale.
 
         /// <summary>World y of the top of zone i.</summary>
-        public static float WorldTop(int i) => All[i].top * Layout.Scale;
+        public static float WorldTop(int i) => Layout.WorldY(All[i].top);
         /// <summary>World y of the bottom of zone i.</summary>
-        public static float WorldBottom(int i) => All[i].bottom * Layout.Scale;
+        public static float WorldBottom(int i) => Layout.WorldY(All[i].bottom);
 
-        public static int IndexAt(float y) => IndexAtDesign(y / Layout.Scale);
+        public static int IndexAt(float y) => IndexAtDesign(Layout.DesignY(y));
 
         static int IndexAtDesign(float y)
         {
@@ -46,14 +46,14 @@ namespace AbyssalGarden
 
         public static float RealDepth(float y)
         {
-            y /= Layout.Scale;
+            y = Layout.DesignY(y);
             var z = All[IndexAtDesign(y)];
             return Mathf.Lerp(z.realTop, z.realBottom, Mathf.InverseLerp(z.top, z.bottom, Mathf.Min(y, 0)));
         }
 
         public static float Temperature(float y)
         {
-            y /= Layout.Scale;
+            y = Layout.DesignY(y);
             var z = All[IndexAtDesign(y)];
             return Mathf.Lerp(z.tempTop, z.tempBottom, Mathf.InverseLerp(z.top, z.bottom, Mathf.Min(y, 0)));
         }

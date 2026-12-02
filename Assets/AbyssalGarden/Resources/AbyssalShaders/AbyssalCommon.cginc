@@ -26,8 +26,9 @@ float _AG_BeamScale;
 float4x4 _OceanCabinWorldToLocal;
 float4 _OceanCabinHalfSize;
 float _OceanCabinEnabled;
-float _AG_Night;           // 0 = full daylight (also when nothing sets it), 1 = no sun or sky light (OceanAtmosphere.Daylight)
-float agDay() { return 1. - saturate(_AG_Night); }
+#define AG_MAX_DRY_BOXES 32       // must match OceanDryZones.MaxBoxes
+float4x4 _OceanDryBoxes[AG_MAX_DRY_BOXES];
+int _OceanDryBoxCount;
 float _AG_ClipAboveWater;   // 1: draw nothing above the sea surface (the host project draws the surface and the sky)
 float4 _AG_VolMin;
 float4 _AG_VolInv;
@@ -36,10 +37,14 @@ float4 _AG_Vents[8];
 int _AG_VentCount;
 float4 _AG_CamFwd, _AG_CamRight, _AG_CamUp;
 // World Scale (AbyssalWorldSettings): the world is shaded in DESIGN space (the original sizes) and drawn at
-// Scale times that size. world = design * agS(). Lamps and the submarine cabin stay in world space.
+// Scale times that size, moved to where the Abyssal World object stands:
+// world = design * agS() + _AG_Origin (AbyssalWorld.cs sets _AG_Origin = its position). Lamps and the submarine cabin stay in world space.
 float _AG_Scale;
+float4 _AG_Origin;
 float agS() { return _AG_Scale > 0. ? _AG_Scale : 1.; }
-float4 agClip(float3 designPos) { return mul(UNITY_MATRIX_VP, float4(designPos * agS(), 1.)); }
+float3 agW(float3 designPos) { return designPos * agS() + _AG_Origin.xyz; }   // design -> world
+float3 agD(float3 worldPos) { return (worldPos - _AG_Origin.xyz) / agS(); }   // world -> design
+float4 agClip(float3 designPos) { return mul(UNITY_MATRIX_VP, float4(agW(designPos), 1.)); }
 
 sampler2D _AG_Detail;
 sampler2D _AG_Water;
@@ -74,7 +79,7 @@ float3 qrot(float4 q, float3 v)
 {
     return v + 2. * cross(q.xyz, cross(q.xyz, v) + q.w * v);
 }
-float3 camPos() { return _WorldSpaceCameraPos.xyz / agS(); }   // the camera in design space
+float3 camPos() { return agD(_WorldSpaceCameraPos.xyz); }   // the camera in design space
 float agT() { return _AG_Time.x; }
 
 float3 kd(float z) { return lerp(KD, KDZ, z); }
@@ -99,7 +104,7 @@ float zone(float3 p) { return lerp(_AG_Sun.w, gmap(p.xz).b, .2); }
 float3 sunE(float y, float z)
 {
     return SUNC * exp(kd(z) * (min(y, 0.) / _AG_Sun.y))
-        * deepAtt(y) * (.5 + .5 * sat(-y / 30.)) * agDay();
+        * deepAtt(y) * (.5 + .5 * sat(-y / 30.));
 }
 
 float3 amb(float3 p, float3 n, float sky, float z)
@@ -113,7 +118,7 @@ float3 amb(float3 p, float3 n, float sky, float z)
         * 1.3
         * (.55 + .45 * sat(-p.y / 30.))
         + float3(.003, .010, .016))
-        * deepAtt(p.y) * agDay()
+        * deepAtt(p.y)
         + _AG_Deep.y * float3(.10, .25, .55) * (.4 + .6 * up);
 }
 
@@ -124,7 +129,7 @@ float3 side(float3 p, float3 n, float open, float z)
         * deepAtt(p.y)
         * open
         * (1. - abs(n.y))
-        * .7 * agDay();
+        * .7;
 }
 
 // soft sun shadow from the skylight volume
@@ -205,25 +210,41 @@ float3 fogIn(float3 ro, float3 rd, float d, float z)
     float m2 = mu * mu;
 
     return lerp(_AG_WaterCol.rgb, PCOL, z)
-        * s * I * (1.22 + .3 * m2 * m2) * agDay()
+        * s * I * (1.22 + .3 * m2 * m2)
         + _AG_Deep.y * float3(.02, .06, .14) * (1. - exp(-s * d));
+}
+
+// A camera ABOVE the sea (the helicopter, an aerial view) looks through air first: the water only starts where
+// the view ray goes through the surface. Moves ro to that point and shortens d to the part under water.
+void waterPath(inout float3 ro, float3 rd, inout float d)
+{
+    if (ro.y <= 0.) return;                          // underwater: all of it is water
+    float t0 = rd.y < -1e-5 ? ro.y / -rd.y : d;      // where the ray enters the sea
+    t0 = min(t0, d);
+    ro += rd * t0;
+    d = max(d - t0, 1e-3);
 }
 
 float3 fog(float3 c, float3 wp, float z)
 {
-    float3 v = wp - camPos();
+    float3 ro = camPos();
+    float3 v = wp - ro;
     float d = max(length(v), 1e-3);
     float3 rd = v / d;
+    waterPath(ro, rd, d);
 
-    float3 ins = fogIn(camPos(), rd, d, z)
-        * (.58 + .42 * vol(camPos() + rd * min(d, 150.)).g);
+    float3 ins = fogIn(ro, rd, d, z)
+        * (.58 + .42 * vol(ro + rd * min(d, 150.)).g);
 
     return c * exp(-sg(z) * d) * ss(_AG_Far.y, _AG_Far.x, d) + ins;
 }
 
 float3 fogT(float3 wp, float z)
 {
-    float d = length(wp - camPos());
+    float3 ro = camPos();
+    float3 v = wp - ro;
+    float d = max(length(v), 1e-3);
+    waterPath(ro, v / d, d);
     return exp(-sg(z) * d) * ss(_AG_Far.y, _AG_Far.x, d);
 }
 
@@ -232,7 +253,7 @@ float3 spotE(float3 p, float4 lamp, float4 dir, float4 col)
 {
     if (lamp.w <= 0.) return 0.;
 
-    float3 lv = lamp.xyz - p * agS();   // lamps are in world space
+    float3 lv = lamp.xyz - agW(p);   // lamps are in world space
     float ld = length(lv) + 1e-3;
     float3 L = lv / ld;
 
@@ -250,7 +271,7 @@ float3 floodE(float3 p)
 {
     if (_AG_Flood.w <= 0.) return 0.;
 
-    float ld = length(_AG_Flood.xyz - p * agS()) + 1e-3;
+    float ld = length(_AG_Flood.xyz - agW(p)) + 1e-3;
     float range = _AG_FloodCol.w > 0.
         ? ss(_AG_FloodCol.w, _AG_FloodCol.w * .5, ld)
         : 1.;
@@ -289,79 +310,42 @@ float3 lampAt(float3 p, float3 n, float3 V, float gloss, out float3 spec)
 
     if (_AG_Lamp.w > 0.)
         lampTerm(spotE(p, _AG_Lamp, _AG_LampDir, _AG_LampCol),
-            normalize(_AG_Lamp.xyz - p * agS()), n, V, gloss, E, spec);
+            normalize(_AG_Lamp.xyz - agW(p)), n, V, gloss, E, spec);
 
     if (_AG_Lamp2.w > 0.)
         lampTerm(spotE(p, _AG_Lamp2, _AG_LampDir2, _AG_LampCol2),
-            normalize(_AG_Lamp2.xyz - p * agS()), n, V, gloss, E, spec);
+            normalize(_AG_Lamp2.xyz - agW(p)), n, V, gloss, E, spec);
 
     if (_AG_Flood.w > 0.)
-        lampTerm(floodE(p), normalize(_AG_Flood.xyz - p * agS()),
+        lampTerm(floodE(p), normalize(_AG_Flood.xyz - agW(p)),
             n, V, gloss * .5, E, spec);
 
     return E;
 }
 
-// ---- dry zones (DryZone.cs): boxes of air inside buildings, in world metres. Set as globals every frame.
-#define AG_MAX_DRY 16
-float _AG_DryCount;
-float4x4 _AG_DryW2L[AG_MAX_DRY];
-float4 _AG_DryHalf[AG_MAX_DRY];
-// Signed distance to the nearest dry zone (world metres): < 0 inside one.
-float dryDist(float3 worldPos)
-{
-    float d = 1e5;
-    for (int k = 0; k < AG_MAX_DRY; k++)
-    {
-        if (k >= (int)_AG_DryCount) break;
-        float3 l = abs(mul(_AG_DryW2L[k], float4(worldPos, 1.)).xyz) - _AG_DryHalf[k].xyz;
-        d = min(d, max(l.x, max(l.y, l.z)));
-    }
-    return d;
-}
-
-// ---- clipping: inside the submarine cabin and the dry zones, and (optionally) above the sea surface
+// ---- clipping: inside the submarine cabin, and (optionally) above the sea surface
 // Every Abyssal shader feeds this into SV_ClipDistance0, so a negative value hides that part.
-// Without the dry zones (the light shafts test those per ray with dryRay / inDry, which is much cheaper).
-float cabinClipNoDry(float3 wp)
+float cabinClip(float3 wp)
 {
     // Rock / plants poking out of the sea: the underwater lighting can't draw them in the open air
     // (they would show as a flat blue band on the horizon), so they are cut off at the water line.
     float water = _AG_ClipAboveWater > .5 ? -wp.y * agS() + .02 : 1e5;
 
+    // Kelp / rock inside the rooms of a building (OceanDryZones.cs, e.g. the ManaOne research centre)
+    float3 w = agW(wp);
+    int dryCount = min(_OceanDryBoxCount, AG_MAX_DRY_BOXES);
+    [loop] for (int d = 0; d < dryCount; d++)
+    {
+        float3 b = abs(mul(_OceanDryBoxes[d], float4(w, 1.)).xyz);
+        water = min(water, max(b.x, max(b.y, b.z)) - 1.);
+    }
+
     if (_OceanCabinEnabled < .5) return water;
 
-    float3 l = mul(_OceanCabinWorldToLocal, float4(wp * agS(), 1.)).xyz
+    float3 l = mul(_OceanCabinWorldToLocal, float4(w, 1.)).xyz
         / max(_OceanCabinHalfSize.xyz, 1e-3);
 
     return min(length(l) - 1., water);
-}
-float cabinClip(float3 wp)
-{
-    float c = cabinClipNoDry(wp);
-    return _AG_DryCount > .5 ? min(c, dryDist(wp * agS())) : c;
-}
-
-// The stretch [x, y] of a ray (design-space origin + direction, distance t in design units) inside each dry zone.
-void dryRay(float3 ro, float3 rd, out float2 iv[AG_MAX_DRY])
-{
-    float S = agS();
-    for (int k = 0; k < AG_MAX_DRY; k++)
-    {
-        iv[k] = float2(1e9, -1e9);
-        if (k >= (int)_AG_DryCount) continue;
-        float3 o = mul(_AG_DryW2L[k], float4(ro * S, 1.)).xyz, d = mul((float3x3)_AG_DryW2L[k], rd * S);
-        float3 inv = 1. / (abs(d) > 1e-6 ? d : 1e-6);
-        float3 t0 = (-_AG_DryHalf[k].xyz - o) * inv, t1 = (_AG_DryHalf[k].xyz - o) * inv;
-        float3 lo = min(t0, t1), hi = max(t0, t1);
-        iv[k] = float2(max(lo.x, max(lo.y, lo.z)), min(hi.x, min(hi.y, hi.z)));
-    }
-}
-float inDry(float t, float2 iv[AG_MAX_DRY])
-{
-    float r = 0.;
-    for (int k = 0; k < AG_MAX_DRY; k++) { if (k >= (int)_AG_DryCount) break; r = max(r, step(iv[k].x, t) * step(t, iv[k].y)); }
-    return r;
 }
 
 // ---- hydrothermal vents

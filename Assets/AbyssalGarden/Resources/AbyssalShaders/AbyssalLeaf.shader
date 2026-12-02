@@ -132,7 +132,7 @@ Shader "Abyssal/Leaf"
                 c += alb * i.pr.w * (.5 + 3. * dot(am + E * .3, float3(.1, .5, .5)));
                 // headlamp and vent light, with light passing through the thin fronds
                 float3 lsp; float3 lE = lampAt(i.wp, n, V, .4, lsp);
-                float3 lB = lampE(i.wp) * sat(dot(-n, normalize(_AG_Lamp.xyz - i.wp * agS()))) * i.pr.y * .6;
+                float3 lB = lampE(i.wp) * sat(dot(-n, normalize(_AG_Lamp.xyz - agW(i.wp)))) * i.pr.y * .6;
                 float3 vE = ventsAt(i.wp, n);
                 c += alb * (lE + vE) + trc * (lB + vE * i.pr.y * .5) + lsp * .5;
                 // sparkle: whole-leaf glints that twinkle slowly

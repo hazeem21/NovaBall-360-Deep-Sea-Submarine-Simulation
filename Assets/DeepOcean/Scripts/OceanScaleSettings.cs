@@ -57,11 +57,11 @@ public class OceanScaleSettings : ScriptableObject
         if (UseAbyssalDepthZones)
         {
             AbyssalGarden.DepthZone[] zones = AbyssalGarden.DepthZones.All;
-            float S = AbyssalGarden.Layout.Scale;   // the Abyssal world's World Scale
+            // the Abyssal world's World Scale and position (Layout.WorldY = design * Scale + the garden's height)
             foreach (AbyssalGarden.DepthZone z in zones)
                 if (depthMetres <= z.realBottom)
-                    return surfaceY + S * Mathf.Lerp(z.top, z.bottom, Mathf.InverseLerp(z.realTop, z.realBottom, depthMetres));
-            return surfaceY + S * zones[zones.Length - 1].bottom;
+                    return surfaceY + AbyssalGarden.Layout.WorldY(Mathf.Lerp(z.top, z.bottom, Mathf.InverseLerp(z.realTop, z.realBottom, depthMetres)));
+            return surfaceY + AbyssalGarden.Layout.WorldY(zones[zones.Length - 1].bottom);
         }
         return surfaceY - depthMetres / metresPerUnit;
     }

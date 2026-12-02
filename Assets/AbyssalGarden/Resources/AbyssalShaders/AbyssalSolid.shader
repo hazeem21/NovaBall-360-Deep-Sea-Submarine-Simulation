@@ -45,7 +45,7 @@ Shader "Abyssal/Solid"
             w.y += sin(_AG_Time.x * .3 + C.y * 40.) * C.w;
             o.n = qrot(B, v.normal); o.op = v.vertex.xyz * A.w + C.y * 37.; o.on = v.normal; o.m = C; o.q = B; o.ao = float3(v.uv.x, 1., 1.);
         #else
-            w = mul(unity_ObjectToWorld, float4(v.vertex.xyz, 1.)).xyz / agS();   // terrain object is scaled: back to design space
+            w = agD(mul(unity_ObjectToWorld, float4(v.vertex.xyz, 1.)).xyz);   // terrain object is scaled: back to design space
             float3 nn = UnityObjectToWorldNormal(v.normal);
             o.n = nn; o.op = w; o.on = nn; o.m = float4(_Mat, 0., 1., 0.); o.q = float4(0., 0., 0., 1.); o.ao = float3(1., v.color.r, v.color.g);
         #endif
@@ -126,11 +126,6 @@ Shader "Abyssal/Solid"
                         alb = lerp(alb, float3(.20, .02, .12) * (.4 + .9 * B.h), mg * .8);
                         flu = mg * .35;
                         alb = lerp(alb, alb * float3(.85, .8, 1.4) + float3(.015, .0, .05), gm.b * .8);
-                        // tropical bay: white-golden sand (rock stays on steep faces)
-                        float3 sandC = lerp(float3(.78, .68, .48), float3(.95, .88, .70), B.h) * (.82 + .3 * C.h);
-                        float bs = gm.g * lerp(.35, 1., flt);
-                        alb = lerp(alb, sandC, bs);
-                        bump *= 1. - .6 * gm.g;
                     }
                     // the deep: cold grey-blue stone, dark basaltic walls, pale ooze on flat ground, glowing veins in the trench
                     if (deep > 0.)

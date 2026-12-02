@@ -1,1102 +1,152 @@
 {
     "items": [
         {
+            "species": "Angler Fish",
+            "scale": 2.000000238418579
+        },
+        {
+            "species": "Atlantic Blue Marlin",
+            "scale": 2.000000476837158
+        },
+        {
+            "species": "Atlantic Bonito",
+            "scale": 2.000000238418579
+        },
+        {
+            "species": "Atlantic Sailfish",
+            "scale": 2.000000238418579
+        },
+        {
+            "species": "Blue Shark",
+            "scale": 2.0
+        },
+        {
+            "species": "Cod",
+            "scale": 2.0
+        },
+        {
+            "species": "Common Bottlenose Dolphin",
+            "scale": 2.0
+        },
+        {
+            "species": "Common Cuttlefish",
+            "scale": 2.000000238418579
+        },
+        {
+            "species": "Common Dentex",
+            "scale": 2.0
+        },
+        {
+            "species": "Common Dolphin",
+            "scale": 2.000000238418579
+        },
+        {
+            "species": "Common Octopus",
+            "scale": 2.0
+        },
+        {
+            "species": "Damselfish",
+            "scale": 2.0
+        },
+        {
             "species": "Dungon",
-            "scale": 1.5896602869033814
+            "scale": 3.1793205738067629
+        },
+        {
+            "species": "European Anchovy",
+            "scale": 2.0
+        },
+        {
+            "species": "European Hake",
+            "scale": 2.000000238418579
+        },
+        {
+            "species": "European Pilchard",
+            "scale": 2.0
+        },
+        {
+            "species": "European Squid",
+            "scale": 2.000000238418579
         },
         {
             "species": "Fin Whale",
-            "scale": 2.6763908863067629
+            "scale": 5.352783203125
         },
         {
             "species": "Great White Shark",
-            "scale": 2.138211965560913
+            "scale": 4.276423931121826
+        },
+        {
+            "species": "Green Crab",
+            "scale": 2.0
+        },
+        {
+            "species": "Grouper",
+            "scale": 2.0
+        },
+        {
+            "species": "Little Tunny",
+            "scale": 2.0
+        },
+        {
+            "species": "Loggerhead Sea Turtle",
+            "scale": 2.000000238418579
+        },
+        {
+            "species": "Mahi Mahi",
+            "scale": 2.0
+        },
+        {
+            "species": "Manta Ray",
+            "scale": 2.0
+        },
+        {
+            "species": "Mediterranean Parrotfish",
+            "scale": 2.0
         },
         {
             "species": "Megalodon",
-            "scale": 9.528154373168946
+            "scale": 19.056310653686525
+        },
+        {
+            "species": "Monk Seal",
+            "scale": 2.000000238418579
+        },
+        {
+            "species": "Myctophids",
+            "scale": 2.0
+        },
+        {
+            "species": "Ocean Sunfish",
+            "scale": 2.0
+        },
+        {
+            "species": "Red Mullet",
+            "scale": 2.0
+        },
+        {
+            "species": "Sea Bass",
+            "scale": 2.000000238418579
+        },
+        {
+            "species": "Shortfin Mako",
+            "scale": 2.0
         },
         {
             "species": "Striped Dolphin",
-            "scale": 1.3167082071304322
+            "scale": 2.6334164142608644
+        },
+        {
+            "species": "Swordfish",
+            "scale": 2.000000238418579
         },
         {
             "species": "Thresher Shark",
-            "scale": 2.0576000213623049
+            "scale": 4.115200519561768
         },
         {
             "species": "Whale Shark",
-            "scale": 1.99857759475708
-        }
-    ],
-    "groups": [
-        {
-            "group": "Angler Fish 1",
-            "x": 9.0,
-            "y": 9.0,
-            "z": 9.0
-        },
-        {
-            "group": "Angler Fish 10",
-            "x": 9.0,
-            "y": 9.0,
-            "z": 9.0
-        },
-        {
-            "group": "Angler Fish 11",
-            "x": 9.0,
-            "y": 9.0,
-            "z": 9.0
-        },
-        {
-            "group": "Angler Fish 12",
-            "x": 9.0,
-            "y": 9.0,
-            "z": 9.0
-        },
-        {
-            "group": "Angler Fish 13",
-            "x": 9.0,
-            "y": 9.0,
-            "z": 9.0
-        },
-        {
-            "group": "Angler Fish 14",
-            "x": 9.0,
-            "y": 9.0,
-            "z": 9.0
-        },
-        {
-            "group": "Angler Fish 15",
-            "x": 9.0,
-            "y": 9.0,
-            "z": 9.0
-        },
-        {
-            "group": "Angler Fish 16",
-            "x": 9.0,
-            "y": 9.0,
-            "z": 9.0
-        },
-        {
-            "group": "Angler Fish 17",
-            "x": 9.0,
-            "y": 9.0,
-            "z": 9.0
-        },
-        {
-            "group": "Angler Fish 18",
-            "x": 9.0,
-            "y": 9.0,
-            "z": 9.0
-        },
-        {
-            "group": "Angler Fish 19",
-            "x": 9.0,
-            "y": 9.0,
-            "z": 9.0
-        },
-        {
-            "group": "Angler Fish 2",
-            "x": 9.0,
-            "y": 9.0,
-            "z": 9.0
-        },
-        {
-            "group": "Angler Fish 20",
-            "x": 9.0,
-            "y": 9.0,
-            "z": 9.0
-        },
-        {
-            "group": "Angler Fish 21",
-            "x": 9.0,
-            "y": 9.0,
-            "z": 9.0
-        },
-        {
-            "group": "Angler Fish 22",
-            "x": 9.0,
-            "y": 9.0,
-            "z": 9.0
-        },
-        {
-            "group": "Angler Fish 23",
-            "x": 9.0,
-            "y": 9.0,
-            "z": 9.0
-        },
-        {
-            "group": "Angler Fish 24",
-            "x": 9.0,
-            "y": 9.0,
-            "z": 9.0
-        },
-        {
-            "group": "Angler Fish 3",
-            "x": 9.0,
-            "y": 9.0,
-            "z": 9.0
-        },
-        {
-            "group": "Angler Fish 4",
-            "x": 9.0,
-            "y": 9.0,
-            "z": 9.0
-        },
-        {
-            "group": "Angler Fish 5",
-            "x": 9.0,
-            "y": 9.0,
-            "z": 9.0
-        },
-        {
-            "group": "Angler Fish 6",
-            "x": 9.0,
-            "y": 9.0,
-            "z": 9.0
-        },
-        {
-            "group": "Angler Fish 7",
-            "x": 9.0,
-            "y": 9.0,
-            "z": 9.0
-        },
-        {
-            "group": "Angler Fish 8",
-            "x": 9.0,
-            "y": 9.0,
-            "z": 9.0
-        },
-        {
-            "group": "Angler Fish 9",
-            "x": 9.0,
-            "y": 9.0,
-            "z": 9.0
-        },
-        {
-            "group": "Atlantic Blue Marlin 1",
-            "x": 1.5,
-            "y": 1.5,
-            "z": 1.5
-        },
-        {
-            "group": "Atlantic Blue Marlin 2",
-            "x": 1.5,
-            "y": 1.5,
-            "z": 1.5
-        },
-        {
-            "group": "Atlantic Blue Marlin 3",
-            "x": 1.5,
-            "y": 1.5,
-            "z": 1.5
-        },
-        {
-            "group": "Atlantic Blue Marlin 4",
-            "x": 1.5,
-            "y": 1.5,
-            "z": 1.5
-        },
-        {
-            "group": "Atlantic Blue Marlin 5",
-            "x": 1.5,
-            "y": 1.5,
-            "z": 1.5
-        },
-        {
-            "group": "Atlantic Blue Marlin 6",
-            "x": 1.5,
-            "y": 1.5,
-            "z": 1.5
-        },
-        {
-            "group": "Atlantic Bonito school 1",
-            "x": 1.2999999523162842,
-            "y": 1.2999999523162842,
-            "z": 1.2999999523162842
-        },
-        {
-            "group": "Atlantic Bonito school 2",
-            "x": 1.2999999523162842,
-            "y": 1.2999999523162842,
-            "z": 1.2999999523162842
-        },
-        {
-            "group": "Atlantic Bonito school 3",
-            "x": 1.2999999523162842,
-            "y": 1.2999999523162842,
-            "z": 1.2999999523162842
-        },
-        {
-            "group": "Atlantic Bonito school 4",
-            "x": 1.2999999523162842,
-            "y": 1.2999999523162842,
-            "z": 1.2999999523162842
-        },
-        {
-            "group": "Atlantic Sailfish 1",
-            "x": 1.5,
-            "y": 1.5,
-            "z": 1.5
-        },
-        {
-            "group": "Atlantic Sailfish 2",
-            "x": 1.5,
-            "y": 1.5,
-            "z": 1.5
-        },
-        {
-            "group": "Atlantic Sailfish 3",
-            "x": 1.5,
-            "y": 1.5,
-            "z": 1.5
-        },
-        {
-            "group": "Atlantic Sailfish 4",
-            "x": 1.5,
-            "y": 1.5,
-            "z": 1.5
-        },
-        {
-            "group": "Atlantic Sailfish 5",
-            "x": 1.5,
-            "y": 1.5,
-            "z": 1.5
-        },
-        {
-            "group": "Atlantic Sailfish 6",
-            "x": 1.5,
-            "y": 1.5,
-            "z": 1.5
-        },
-        {
-            "group": "Blue Shark 1",
-            "x": 3.0,
-            "y": 3.0,
-            "z": 3.0
-        },
-        {
-            "group": "Blue Shark 2",
-            "x": 3.0,
-            "y": 3.0,
-            "z": 3.0
-        },
-        {
-            "group": "Blue Shark 3",
-            "x": 3.0,
-            "y": 3.0,
-            "z": 3.0
-        },
-        {
-            "group": "Blue Shark 4",
-            "x": 3.0,
-            "y": 3.0,
-            "z": 3.0
-        },
-        {
-            "group": "Blue Shark 5",
-            "x": 3.0,
-            "y": 3.0,
-            "z": 3.0
-        },
-        {
-            "group": "Blue Shark 6",
-            "x": 3.0,
-            "y": 3.0,
-            "z": 3.0
-        },
-        {
-            "group": "Cod school 1",
-            "x": 3.0,
-            "y": 3.0,
-            "z": 3.0
-        },
-        {
-            "group": "Cod school 2",
-            "x": 3.0,
-            "y": 3.0,
-            "z": 3.0
-        },
-        {
-            "group": "Cod school 3",
-            "x": 3.0,
-            "y": 3.0,
-            "z": 3.0
-        },
-        {
-            "group": "Cod school 4",
-            "x": 3.0,
-            "y": 3.0,
-            "z": 3.0
-        },
-        {
-            "group": "Common Bottlenose Dolphin school 1",
-            "x": 6.0,
-            "y": 6.0,
-            "z": 6.0
-        },
-        {
-            "group": "Common Bottlenose Dolphin school 2",
-            "x": 6.0,
-            "y": 6.0,
-            "z": 6.0
-        },
-        {
-            "group": "Common Bottlenose Dolphin school 3",
-            "x": 6.0,
-            "y": 6.0,
-            "z": 6.0
-        },
-        {
-            "group": "Common Bottlenose Dolphin school 4",
-            "x": 6.0,
-            "y": 6.0,
-            "z": 6.0
-        },
-        {
-            "group": "Common Dentex school 1",
-            "x": 3.0,
-            "y": 3.0,
-            "z": 3.0
-        },
-        {
-            "group": "Common Dentex school 2",
-            "x": 3.0,
-            "y": 3.0,
-            "z": 3.0
-        },
-        {
-            "group": "Common Dentex school 3",
-            "x": 3.0,
-            "y": 3.0,
-            "z": 3.0
-        },
-        {
-            "group": "Common Dentex school 4",
-            "x": 3.0,
-            "y": 3.0,
-            "z": 3.0
-        },
-        {
-            "group": "Common Dolphin school 1",
-            "x": 3.0,
-            "y": 3.0,
-            "z": 3.0
-        },
-        {
-            "group": "Common Dolphin school 2",
-            "x": 3.0,
-            "y": 3.0,
-            "z": 3.0
-        },
-        {
-            "group": "Common Dolphin school 3",
-            "x": 3.0,
-            "y": 3.0,
-            "z": 3.0
-        },
-        {
-            "group": "Common Dolphin school 4",
-            "x": 3.0,
-            "y": 3.0,
-            "z": 3.0
-        },
-        {
-            "group": "Damselfish school 1",
-            "x": 1.5,
-            "y": 1.5,
-            "z": 1.5
-        },
-        {
-            "group": "Damselfish school 2",
-            "x": 1.5,
-            "y": 1.5,
-            "z": 1.5
-        },
-        {
-            "group": "Damselfish school 3",
-            "x": 1.5,
-            "y": 1.5,
-            "z": 1.5
-        },
-        {
-            "group": "Damselfish school 4",
-            "x": 1.5,
-            "y": 1.5,
-            "z": 1.5
-        },
-        {
-            "group": "Damselfish school 5",
-            "x": 1.5,
-            "y": 1.5,
-            "z": 1.5
-        },
-        {
-            "group": "Damselfish school 6",
-            "x": 1.5,
-            "y": 1.5,
-            "z": 1.5
-        },
-        {
-            "group": "Dungon 1",
-            "x": 1.5,
-            "y": 1.5,
-            "z": 1.5
-        },
-        {
-            "group": "Dungon 2",
-            "x": 1.5,
-            "y": 1.5,
-            "z": 1.5
-        },
-        {
-            "group": "Dungon 3",
-            "x": 1.5,
-            "y": 1.5,
-            "z": 1.5
-        },
-        {
-            "group": "Dungon 4",
-            "x": 1.5,
-            "y": 1.5,
-            "z": 1.5
-        },
-        {
-            "group": "European Anchovy school 1",
-            "x": 1.5,
-            "y": 1.5,
-            "z": 1.5
-        },
-        {
-            "group": "European Anchovy school 2",
-            "x": 1.5,
-            "y": 1.5,
-            "z": 1.5
-        },
-        {
-            "group": "European Anchovy school 3",
-            "x": 1.5,
-            "y": 1.5,
-            "z": 1.5
-        },
-        {
-            "group": "European Anchovy school 4",
-            "x": 1.5,
-            "y": 1.5,
-            "z": 1.5
-        },
-        {
-            "group": "European Anchovy school 5",
-            "x": 1.5,
-            "y": 1.5,
-            "z": 1.5
-        },
-        {
-            "group": "European Anchovy school 6",
-            "x": 1.5,
-            "y": 1.5,
-            "z": 1.5
-        },
-        {
-            "group": "European Hake school 1",
-            "x": 1.5,
-            "y": 1.5,
-            "z": 1.5
-        },
-        {
-            "group": "European Hake school 2",
-            "x": 1.5,
-            "y": 1.5,
-            "z": 1.5
-        },
-        {
-            "group": "European Hake school 3",
-            "x": 1.5,
-            "y": 1.5,
-            "z": 1.5
-        },
-        {
-            "group": "European Hake school 4",
-            "x": 1.5,
-            "y": 1.5,
-            "z": 1.5
-        },
-        {
-            "group": "European Pilchard school 1",
-            "x": 1.5,
-            "y": 1.5,
-            "z": 1.5
-        },
-        {
-            "group": "European Pilchard school 2",
-            "x": 1.5,
-            "y": 1.5,
-            "z": 1.5
-        },
-        {
-            "group": "European Pilchard school 3",
-            "x": 1.5,
-            "y": 1.5,
-            "z": 1.5
-        },
-        {
-            "group": "European Pilchard school 4",
-            "x": 1.5,
-            "y": 1.5,
-            "z": 1.5
-        },
-        {
-            "group": "European Pilchard school 5",
-            "x": 1.5,
-            "y": 1.5,
-            "z": 1.5
-        },
-        {
-            "group": "European Pilchard school 6",
-            "x": 1.5,
-            "y": 1.5,
-            "z": 1.5
-        },
-        {
-            "group": "Fin Whale 1",
-            "x": 5.0,
-            "y": 5.0,
-            "z": 5.0
-        },
-        {
-            "group": "Fin Whale 2",
-            "x": 5.0,
-            "y": 5.0,
-            "z": 5.0
-        },
-        {
-            "group": "Great White Shark 1",
-            "x": 5.0,
-            "y": 5.0,
-            "z": 5.0
-        },
-        {
-            "group": "Great White Shark 2",
-            "x": 5.0,
-            "y": 5.0,
-            "z": 5.0
-        },
-        {
-            "group": "Great White Shark 3",
-            "x": 5.0,
-            "y": 5.0,
-            "z": 5.0
-        },
-        {
-            "group": "Great White Shark 4",
-            "x": 5.0,
-            "y": 5.0,
-            "z": 5.0
-        },
-        {
-            "group": "Green Crab 1",
-            "x": 1.2000000476837159,
-            "y": 1.2000000476837159,
-            "z": 1.2000000476837159
-        },
-        {
-            "group": "Green Crab 10",
-            "x": 1.2000000476837159,
-            "y": 1.2000000476837159,
-            "z": 1.2000000476837159
-        },
-        {
-            "group": "Green Crab 11",
-            "x": 1.2000000476837159,
-            "y": 1.2000000476837159,
-            "z": 1.2000000476837159
-        },
-        {
-            "group": "Green Crab 12",
-            "x": 1.2000000476837159,
-            "y": 1.2000000476837159,
-            "z": 1.2000000476837159
-        },
-        {
-            "group": "Green Crab 2",
-            "x": 1.2000000476837159,
-            "y": 1.2000000476837159,
-            "z": 1.2000000476837159
-        },
-        {
-            "group": "Green Crab 3",
-            "x": 1.2000000476837159,
-            "y": 1.2000000476837159,
-            "z": 1.2000000476837159
-        },
-        {
-            "group": "Green Crab 4",
-            "x": 1.2000000476837159,
-            "y": 1.2000000476837159,
-            "z": 1.2000000476837159
-        },
-        {
-            "group": "Green Crab 5",
-            "x": 1.2000000476837159,
-            "y": 1.2000000476837159,
-            "z": 1.2000000476837159
-        },
-        {
-            "group": "Green Crab 6",
-            "x": 1.2000000476837159,
-            "y": 1.2000000476837159,
-            "z": 1.2000000476837159
-        },
-        {
-            "group": "Green Crab 7",
-            "x": 1.2000000476837159,
-            "y": 1.2000000476837159,
-            "z": 1.2000000476837159
-        },
-        {
-            "group": "Green Crab 8",
-            "x": 1.2000000476837159,
-            "y": 1.2000000476837159,
-            "z": 1.2000000476837159
-        },
-        {
-            "group": "Green Crab 9",
-            "x": 1.2000000476837159,
-            "y": 1.2000000476837159,
-            "z": 1.2000000476837159
-        },
-        {
-            "group": "Grouper school 1",
-            "x": 1.2999999523162842,
-            "y": 1.2999999523162842,
-            "z": 1.2999999523162842
-        },
-        {
-            "group": "Grouper school 2",
-            "x": 1.2999999523162842,
-            "y": 1.2999999523162842,
-            "z": 1.2999999523162842
-        },
-        {
-            "group": "Grouper school 3",
-            "x": 1.2999999523162842,
-            "y": 1.2999999523162842,
-            "z": 1.2999999523162842
-        },
-        {
-            "group": "Grouper school 4",
-            "x": 1.2999999523162842,
-            "y": 1.2999999523162842,
-            "z": 1.2999999523162842
-        },
-        {
-            "group": "Grouper school 5",
-            "x": 1.2999999523162842,
-            "y": 1.2999999523162842,
-            "z": 1.2999999523162842
-        },
-        {
-            "group": "Grouper school 6",
-            "x": 1.2999999523162842,
-            "y": 1.2999999523162842,
-            "z": 1.2999999523162842
-        },
-        {
-            "group": "Little Tunny school 1",
-            "x": 1.5,
-            "y": 1.5,
-            "z": 1.5
-        },
-        {
-            "group": "Little Tunny school 2",
-            "x": 1.5,
-            "y": 1.5,
-            "z": 1.5
-        },
-        {
-            "group": "Little Tunny school 3",
-            "x": 1.5,
-            "y": 1.5,
-            "z": 1.5
-        },
-        {
-            "group": "Little Tunny school 4",
-            "x": 1.5,
-            "y": 1.5,
-            "z": 1.5
-        },
-        {
-            "group": "Mahi Mahi school 1",
-            "x": 1.5,
-            "y": 1.5,
-            "z": 1.5
-        },
-        {
-            "group": "Mahi Mahi school 2",
-            "x": 1.5,
-            "y": 1.5,
-            "z": 1.5
-        },
-        {
-            "group": "Mahi Mahi school 3",
-            "x": 1.5,
-            "y": 1.5,
-            "z": 1.5
-        },
-        {
-            "group": "Mahi Mahi school 4",
-            "x": 1.5,
-            "y": 1.5,
-            "z": 1.5
-        },
-        {
-            "group": "Manta Ray 1",
-            "x": 3.0,
-            "y": 3.0,
-            "z": 3.0
-        },
-        {
-            "group": "Manta Ray 2",
-            "x": 3.0,
-            "y": 3.0,
-            "z": 3.0
-        },
-        {
-            "group": "Manta Ray 3",
-            "x": 3.0,
-            "y": 3.0,
-            "z": 3.0
-        },
-        {
-            "group": "Manta Ray 4",
-            "x": 3.0,
-            "y": 3.0,
-            "z": 3.0
-        },
-        {
-            "group": "Manta Ray 5",
-            "x": 3.0,
-            "y": 3.0,
-            "z": 3.0
-        },
-        {
-            "group": "Manta Ray 6",
-            "x": 3.0,
-            "y": 3.0,
-            "z": 3.0
-        },
-        {
-            "group": "Mediterranean Parrotfish school 1",
-            "x": 2.0,
-            "y": 2.0,
-            "z": 2.0
-        },
-        {
-            "group": "Mediterranean Parrotfish school 2",
-            "x": 2.0,
-            "y": 2.0,
-            "z": 2.0
-        },
-        {
-            "group": "Mediterranean Parrotfish school 3",
-            "x": 2.0,
-            "y": 2.0,
-            "z": 2.0
-        },
-        {
-            "group": "Mediterranean Parrotfish school 4",
-            "x": 2.0,
-            "y": 2.0,
-            "z": 2.0
-        },
-        {
-            "group": "Mediterranean Parrotfish school 5",
-            "x": 2.0,
-            "y": 2.0,
-            "z": 2.0
-        },
-        {
-            "group": "Mediterranean Parrotfish school 6",
-            "x": 2.0,
-            "y": 2.0,
-            "z": 2.0
-        },
-        {
-            "group": "Megalodon 1",
-            "x": 10.0,
-            "y": 10.0,
-            "z": 10.0
-        },
-        {
-            "group": "Megalodon 2",
-            "x": 10.0,
-            "y": 10.0,
-            "z": 10.0
-        },
-        {
-            "group": "Myctophids school 1",
-            "x": 2.0,
-            "y": 2.0,
-            "z": 2.0
-        },
-        {
-            "group": "Myctophids school 2",
-            "x": 2.0,
-            "y": 2.0,
-            "z": 2.0
-        },
-        {
-            "group": "Myctophids school 3",
-            "x": 2.0,
-            "y": 2.0,
-            "z": 2.0
-        },
-        {
-            "group": "Myctophids school 4",
-            "x": 2.0,
-            "y": 2.0,
-            "z": 2.0
-        },
-        {
-            "group": "Myctophids school 5",
-            "x": 2.0,
-            "y": 2.0,
-            "z": 2.0
-        },
-        {
-            "group": "Myctophids school 6",
-            "x": 2.0,
-            "y": 2.0,
-            "z": 2.0
-        },
-        {
-            "group": "Ocean Sunfish 1",
-            "x": 3.0,
-            "y": 3.0,
-            "z": 3.0
-        },
-        {
-            "group": "Ocean Sunfish 2",
-            "x": 3.0,
-            "y": 3.0,
-            "z": 3.0
-        },
-        {
-            "group": "Ocean Sunfish 3",
-            "x": 3.0,
-            "y": 3.0,
-            "z": 3.0
-        },
-        {
-            "group": "Ocean Sunfish 4",
-            "x": 3.0,
-            "y": 3.0,
-            "z": 3.0
-        },
-        {
-            "group": "Ocean Sunfish 5",
-            "x": 3.0,
-            "y": 3.0,
-            "z": 3.0
-        },
-        {
-            "group": "Ocean Sunfish 6",
-            "x": 3.0,
-            "y": 3.0,
-            "z": 3.0
-        },
-        {
-            "group": "Red Mullet school 1",
-            "x": 1.7999999523162842,
-            "y": 1.7999999523162842,
-            "z": 1.7999999523162842
-        },
-        {
-            "group": "Red Mullet school 2",
-            "x": 1.7999999523162842,
-            "y": 1.7999999523162842,
-            "z": 1.7999999523162842
-        },
-        {
-            "group": "Red Mullet school 3",
-            "x": 1.7999999523162842,
-            "y": 1.7999999523162842,
-            "z": 1.7999999523162842
-        },
-        {
-            "group": "Red Mullet school 4",
-            "x": 1.7999999523162842,
-            "y": 1.7999999523162842,
-            "z": 1.7999999523162842
-        },
-        {
-            "group": "Red Mullet school 5",
-            "x": 1.7999999523162842,
-            "y": 1.7999999523162842,
-            "z": 1.7999999523162842
-        },
-        {
-            "group": "Red Mullet school 6",
-            "x": 1.7999999523162842,
-            "y": 1.7999999523162842,
-            "z": 1.7999999523162842
-        },
-        {
-            "group": "Sea Bass school 1",
-            "x": 1.5,
-            "y": 1.5,
-            "z": 1.5
-        },
-        {
-            "group": "Sea Bass school 2",
-            "x": 1.5,
-            "y": 1.5,
-            "z": 1.5
-        },
-        {
-            "group": "Sea Bass school 3",
-            "x": 1.5,
-            "y": 1.5,
-            "z": 1.5
-        },
-        {
-            "group": "Sea Bass school 4",
-            "x": 1.5,
-            "y": 1.5,
-            "z": 1.5
-        },
-        {
-            "group": "Shortfin Mako 1",
-            "x": 2.0,
-            "y": 2.0,
-            "z": 2.0
-        },
-        {
-            "group": "Shortfin Mako 2",
-            "x": 2.0,
-            "y": 2.0,
-            "z": 2.0
-        },
-        {
-            "group": "Shortfin Mako 3",
-            "x": 2.0,
-            "y": 2.0,
-            "z": 2.0
-        },
-        {
-            "group": "Shortfin Mako 4",
-            "x": 2.0,
-            "y": 2.0,
-            "z": 2.0
-        },
-        {
-            "group": "Striped Dolphin school 1",
-            "x": 7.0,
-            "y": 7.0,
-            "z": 7.0
-        },
-        {
-            "group": "Striped Dolphin school 2",
-            "x": 7.0,
-            "y": 7.0,
-            "z": 7.0
-        },
-        {
-            "group": "Striped Dolphin school 3",
-            "x": 7.0,
-            "y": 7.0,
-            "z": 7.0
-        },
-        {
-            "group": "Striped Dolphin school 4",
-            "x": 7.0,
-            "y": 7.0,
-            "z": 7.0
-        },
-        {
-            "group": "Swordfish 1",
-            "x": 3.0,
-            "y": 3.0,
-            "z": 3.0
-        },
-        {
-            "group": "Swordfish 2",
-            "x": 3.0,
-            "y": 3.0,
-            "z": 3.0
-        },
-        {
-            "group": "Swordfish 3",
-            "x": 3.0,
-            "y": 3.0,
-            "z": 3.0
-        },
-        {
-            "group": "Swordfish 4",
-            "x": 3.0,
-            "y": 3.0,
-            "z": 3.0
-        },
-        {
-            "group": "Swordfish 5",
-            "x": 3.0,
-            "y": 3.0,
-            "z": 3.0
-        },
-        {
-            "group": "Swordfish 6",
-            "x": 3.0,
-            "y": 3.0,
-            "z": 3.0
-        },
-        {
-            "group": "Thresher Shark 1",
-            "x": 3.0,
-            "y": 3.0,
-            "z": 3.0
-        },
-        {
-            "group": "Thresher Shark 2",
-            "x": 3.0,
-            "y": 3.0,
-            "z": 3.0
-        },
-        {
-            "group": "Thresher Shark 3",
-            "x": 3.0,
-            "y": 3.0,
-            "z": 3.0
-        },
-        {
-            "group": "Thresher Shark 4",
-            "x": 3.0,
-            "y": 3.0,
-            "z": 3.0
-        },
-        {
-            "group": "Whale Shark 1",
-            "x": 5.0,
-            "y": 5.0,
-            "z": 5.0
-        },
-        {
-            "group": "Whale Shark 2",
-            "x": 5.0,
-            "y": 5.0,
-            "z": 5.0
-        },
-        {
-            "group": "Whale Shark 3",
-            "x": 5.0,
-            "y": 5.0,
-            "z": 5.0
-        },
-        {
-            "group": "Whale Shark 4",
-            "x": 5.0,
-            "y": 5.0,
-            "z": 5.0
+            "scale": 3.9971556663513185
         }
     ]
 }
