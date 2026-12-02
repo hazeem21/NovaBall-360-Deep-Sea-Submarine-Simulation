@@ -10,29 +10,36 @@ public class HeliFlight : MonoBehaviour
     public float tiltSmooth = 4f;
 
     float yaw;
-    Quaternion baseRot;
+    Quaternion baseRot = Quaternion.identity;
     float pitch, roll;
 
-    void Start()
+    void Awake()
     {
-        yaw = transform.eulerAngles.y;
         if (visual) baseRot = visual.localRotation;   // keeps your fixed orientation
+    }
+
+    void OnEnable()
+    {
+        // Re-sync when control is handed back from the autopilot.
+        yaw = transform.eulerAngles.y;
+        pitch = roll = 0f;
     }
 
     void Update()
     {
+        float dt = Time.deltaTime;
         float climb = (Input.GetKey(KeyCode.Space) ? 1 : 0) - (Input.GetKey(KeyCode.LeftShift) ? 1 : 0);
         float fwd = Input.GetAxis("Vertical");
         float turn = Input.GetAxis("Horizontal");
 
-        yaw += turn * turnSpeed * Time.deltaTime;
-        transform.rotation = Quaternion.Euler(0, yaw, 0);             // root only turns left/right
-        transform.position += Vector3.up * climb * climbSpeed * Time.deltaTime;
-        transform.position += transform.forward * fwd * moveSpeed * Time.deltaTime;
+        yaw += turn * turnSpeed * dt;
+        transform.rotation = Quaternion.Euler(0f, yaw, 0f);
+        transform.position += Vector3.up * (climb * climbSpeed * dt);
+        transform.position += transform.forward * (fwd * moveSpeed * dt);
 
-        // tilt only the visual child
-        pitch = Mathf.Lerp(pitch, fwd * tiltAmount, tiltSmooth * Time.deltaTime);
-        roll = Mathf.Lerp(roll, -turn * tiltAmount, tiltSmooth * Time.deltaTime);
-        if (visual) visual.localRotation = Quaternion.Euler(pitch, 0, roll) * baseRot;
+        float k = 1f - Mathf.Exp(-tiltSmooth * dt);
+        pitch = Mathf.Lerp(pitch, fwd * tiltAmount, k);
+        roll = Mathf.Lerp(roll, -turn * tiltAmount, k);
+        if (visual) visual.localRotation = Quaternion.Euler(pitch, 0f, roll) * baseRot;
     }
 }
