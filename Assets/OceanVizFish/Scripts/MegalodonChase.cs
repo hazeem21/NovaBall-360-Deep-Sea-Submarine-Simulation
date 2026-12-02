@@ -2,9 +2,14 @@ using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>
-/// The megalodon hunts the submarine's lights.
-///  - While the submarine's headlights are ON (L key), the megalodon notices them when it is close enough
-///    (Notice Distance) and there is nothing but water in between: light doesn't shine through rock.
+/// The megalodon hunts the submarine when it can SEE it, and what it can see depends on how much sunlight reaches it:
+///  - Sunlight zone (0-200 m):     it sees the submarine itself clearly, but only up to Sunlit Sight (15-20 m).
+///  - Twilight zone (200-1,000 m): only a faint silhouette within Twilight Sight (a few metres) - or the submarine's
+///                                 headlights, which stand out from far away (Notice Distance).
+///  - Midnight zone and deeper:    pitch dark. It can't see the submarine at all, only its headlights (like the
+///                                 flashes of bioluminescent animals), up to Notice Distance.
+///  Rock blocks the view (light doesn't shine through rock). Once locked on, it keeps track a bit further.
+///  - While it isn't hunting, it stalks the submarine from its own depths, so it is never too far away.
 ///  - Then it leaves its deep water and charges. It doesn't swerve away from the submarine: it rams it.
 ///  - If rock gets in the way, it finds the shortest way around it to the submarine with the NavMesh
 ///    (baked around the submarine by OceanNavMeshBaker). Only if the NavMesh has no route (e.g. inside the
@@ -19,8 +24,30 @@ public class MegalodonChase : MonoBehaviour
 {
     [Tooltip("The submarine. Found automatically if empty.")]
     public SubmarineController submarine;
-    [Tooltip("How far away it notices the headlights (m).")]
+    [Tooltip("How far away it notices the submarine's headlights in the dark (m): twilight zone and deeper.")]
     public float noticeDistance = 150f;
+
+    [Header("Eyesight by depth (real metres of ocean)")]
+    [Tooltip("Sunlight zone (0-200 m): how far it sees the submarine itself clearly, lights or not (m).")]
+    public float sunlitSight = 20f;
+    [Tooltip("Twilight zone (200-1,000 m): how far it makes out the submarine's faint silhouette without lights (m).")]
+    public float twilightSight = 4f;
+    [Tooltip("Bottom of the sunlight zone (m).")]
+    public float sunlitZoneBottom = 200f;
+    [Tooltip("Bottom of the twilight zone (m). Deeper is pitch dark: only the headlights can be seen.")]
+    public float twilightZoneBottom = 1000f;
+    [Tooltip("Once it is hunting, it keeps track of you this many times further than it first noticed you.")]
+    public float lockedOnRangeMultiplier = 1.5f;
+    [Tooltip("Hunt at any depth it sees you (megalodons hunted near the surface too). Off: only near its own depths.")]
+    public bool huntAtAnyDepth = true;
+
+    [Header("Stalking (while not hunting)")]
+    [Tooltip("Follow the submarine around from its own depths, so you can meet it wherever you dive.")]
+    public bool stalkSubmarine = true;
+    [Tooltip("Farther than this (sideways, m) from the submarine, it swims towards it; closer, it roams freely.")]
+    public float stalkRadius = 250f;
+    [Tooltip("Speed while stalking (m/s).")]
+    public float stalkSpeed = 6f;
     [Tooltip("Speed while hunting (m/s). The submarine's top speed is 12 m/s, or 96 with boost.")]
     public float chaseSpeed = 10f;
     [Tooltip("How fast it turns while hunting (degrees per second).")]
@@ -43,13 +70,15 @@ public class MegalodonChase : MonoBehaviour
     [Header("Read-only (for checking)")]
     [SerializeField] string state = "Roaming";
     [SerializeField] float distanceToSubmarine;
+    [SerializeField] float sightRange;
+    [SerializeField] float megalodonRealDepth;
 
     enum Mode { Roaming, Hunting, Returning }
     Mode mode = Mode.Roaming;
     OceanVizSchool school;
     Rigidbody subBody;
-    float lastSeen = -999f, lastLightsOn = -999f, nextLook, nextSearch, nextRoute;
-    bool canSee;
+    float lastSeen = -999f, lastInSight = -999f, nextLook, nextSearch, nextRoute;
+    bool canSee, stalking;
     Vector3 lastSeenAt;
     readonly List<Vector3> wake = new List<Vector3>();      // where the submarine went after it was lost from sight
     readonly List<Vector3> wayBack = new List<Vector3>();   // where the megalodon itself came from
@@ -65,8 +94,9 @@ public class MegalodonChase : MonoBehaviour
         state = "Roaming";
         wake.Clear(); wayBack.Clear(); route.Clear();
         routeIndex = 0;
-        lastSeen = lastLightsOn = -999f;
+        lastSeen = lastInSight = -999f;
         canSee = false;
+        stalking = false;
         if (school != null) school.EndOverride();
     }   // ExtraOceanSounds roars and growls while this is true
 
@@ -91,23 +121,35 @@ public class MegalodonChase : MonoBehaviour
         Vector3 me = school.Centre;
         Vector3 sub = subBody != null ? subBody.worldCenterOfMass : submarine.transform.position;
         distanceToSubmarine = Vector3.Distance(me, sub);
-        // Too shallow for it: the submarine's lights don't tempt it out of its own deep water.
-        bool inReach = AbyssalGarden.DepthZones.RealDepth(sub.y) >= school.minRealDepth - maxChaseAboveHabitat;
-        bool lightsOn = submarine.headlightsOn && inReach;
-        if (lightsOn) lastLightsOn = Time.time;
+        // Optional: only hunt near its own depths (off by default - it hunts wherever it can see you).
+        bool inReach = huntAtAnyDepth || AbyssalGarden.DepthZones.RealDepth(sub.y) >= school.minRealDepth - maxChaseAboveHabitat;
+        bool lightsOn = submarine.headlightsOn;
 
-        // Can it see the lights? (4 times a second; the check walks through the rock formula along the way)
+        // How far it can see the submarine right now: depends on the daylight at its depth and the headlights.
+        megalodonRealDepth = AbyssalGarden.DepthZones.RealDepth(me.y);
+        sightRange = inReach ? SightRange(megalodonRealDepth, lightsOn) : 0f;
+        if (mode == Mode.Hunting) sightRange *= lockedOnRangeMultiplier;
+        bool inSight = distanceToSubmarine < sightRange;
+        if (inSight) lastInSight = Time.time;
+
+        // Can it see you? (4 times a second; the check walks through the rock formula along the way)
         if (Time.time >= nextLook)
         {
             nextLook = Time.time + 0.25f;
-            canSee = lightsOn && distanceToSubmarine < noticeDistance && OceanVizWorld.ClearPath(me, sub);
+            canSee = inSight && OceanVizWorld.ClearPath(me, sub);
             if (canSee) { lastSeen = Time.time; lastSeenAt = sub; }
         }
 
-        bool hunt = inReach && Time.time - lastSeen < giveUpAfter && Time.time - lastLightsOn < memory;
+        bool hunt = Time.time - lastSeen < giveUpAfter && Time.time - lastInSight < memory;
         if (hunt)
         {
-            if (mode != Mode.Hunting) { mode = Mode.Hunting; Debug.Log("[Megalodon] It has seen your lights!"); }
+            stalking = false;
+            if (mode != Mode.Hunting)
+            {
+                mode = Mode.Hunting;
+                Debug.Log(megalodonRealDepth < twilightZoneBottom && !lightsOn
+                    ? "[Megalodon] It has seen you!" : "[Megalodon] It has seen your lights!");
+            }
             Remember(wayBack, me, 5f, 300);   // so it can find its way home later
             Vector3 target;
             if (canSee)
@@ -145,6 +187,8 @@ public class MegalodonChase : MonoBehaviour
                     state = "Hunting: following your wake (no NavMesh route)";
                 }
             }
+            // Never chase above the water (e.g. the submarine still hanging on the crane): wait just under it.
+            target.y = Mathf.Min(target.y, OceanVizWorld.SurfaceY - Mathf.Max(2f, BodyLength() * 0.5f));
             school.Override(target, chaseSpeed, chaseTurnRate, subBody);
         }
         else if (mode != Mode.Roaming)
@@ -166,9 +210,39 @@ public class MegalodonChase : MonoBehaviour
         }
         else
         {
-            state = !lightsOn ? "Roaming (your lights are off)"
-                  : distanceToSubmarine < noticeDistance ? "Roaming (lights on, but rock is in the way)"
-                  : "Roaming (lights on, too far away to notice)";
+            Stalk(me, sub);
+            string sight = sightRange <= 0f
+                ? "pitch dark: it can only see your headlights, and they are off"
+                : inSight ? "you're in sight range, but rock is in the way"
+                : $"you're {distanceToSubmarine:0} m away, it can see {sightRange:0} m";
+            state = (stalking ? "Stalking you from its depths (" : "Roaming (") + sight + ")";
+        }
+    }
+
+    /// <summary>How far (m) it can see the submarine, from the daylight at its depth and the submarine's headlights.</summary>
+    float SightRange(float realDepth, bool lightsOn)
+    {
+        if (realDepth < sunlitZoneBottom) return sunlitSight;              // daylight: sees it clearly, but not far
+        float lights = lightsOn ? noticeDistance : 0f;
+        if (realDepth < twilightZoneBottom) return Mathf.Max(twilightSight, lights);   // a faint silhouette, or the lights
+        return lights;                                                     // pitch dark: only the lights
+    }
+
+    /// <summary>While roaming: if the submarine is far away (sideways), swim towards it, staying at its own depths.</summary>
+    void Stalk(Vector3 me, Vector3 sub)
+    {
+        Vector2 flat = new Vector2(sub.x - me.x, sub.z - me.z);
+        if (stalkSubmarine && flat.magnitude > stalkRadius)
+        {
+            float half = Mathf.Max(2f, BodyLength() * 0.5f);
+            float y = Mathf.Clamp(sub.y, school.BottomY + half, school.TopY - half);   // its own depth band
+            school.Override(new Vector3(sub.x, y, sub.z), stalkSpeed, chaseTurnRate * 0.5f, null);
+            stalking = true;
+        }
+        else if (stalking)
+        {
+            stalking = false;
+            school.EndOverride();   // close enough: roam freely around here
         }
     }
 

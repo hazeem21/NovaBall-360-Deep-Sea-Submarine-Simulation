@@ -53,6 +53,11 @@ public class OceanVizEcosystem : MonoBehaviour
     [Tooltip("How many groups may be brought in per check (spreads the work, no spikes).")]
     [Range(1, 8)] public int spawnsPerCheck = 2;
 
+    [Header("Megalodon")]
+    [Tooltip("Megalodons (schools with MegalodonChase) are never pooled: always switched on, simulated and drawn, " +
+             "wherever the submarine is. They roam their own depths and come after the submarine when they see it.")]
+    public bool keepMegalodonsActive = true;
+
     [Header("Behaviour of new groups")]
     [Tooltip("Chance that a new group's first trip crosses the submarine's view (swims past the windows).")]
     [Range(0f, 1f)] public float passByChance = 0.55f;
@@ -87,6 +92,7 @@ public class OceanVizEcosystem : MonoBehaviour
         public Renderer[] renderers;
         public bool active;
         public bool leaving;      // dissolving away; switched off once every fish has faded out
+        public bool alwaysOn;     // a megalodon: never goes back to the pool
         public float weight;
         public float activatedAt;
     }
@@ -142,8 +148,22 @@ public class OceanVizEcosystem : MonoBehaviour
             };
             if (g.fish.Length == 0) continue;
             g.weight = s.spawnWeight >= 0f ? s.spawnWeight : AutoWeight(g);
+            g.alwaysOn = keepMegalodonsActive && g.chase != null;
+            if (g.alwaysOn)
+            {
+                // Switched on for good, fully visible, at full detail.
+                s.gameObject.SetActive(true);
+                foreach (OceanVizFish f in g.fish) if (f != null) f.ShowNow();
+                g.active = true;
+                s.LowDetail = false;
+            }
             groups.Add(g);
         }
+
+        // The pool re-places every other group whenever it is used, but megalodons stay where they were saved in the
+        // scene. If that is outside their depth band or inside rock (e.g. after changing the World Scale), move them.
+        foreach (Group g in groups) if (g.alwaysOn) EnsureInOwnWaters(g);
+
         started = true;
         Check(true);
         startedFading = true;   // from now on, animals dissolve in
@@ -181,6 +201,16 @@ public class OceanVizEcosystem : MonoBehaviour
         float full2 = fullDetailDistance * fullDetailDistance;
         foreach (Group g in groups)
         {
+            if (g.alwaysOn)
+            {
+                // Megalodon: never pooled, never faded, never low detail, and not part of the zone's animal budget.
+                if (!g.school.gameObject.activeSelf) g.school.gameObject.SetActive(true);
+                g.active = true;
+                g.leaving = false;
+                g.school.LowDetail = false;
+                Count(g.species, 1);
+                continue;
+            }
             if (!g.active) continue;
             bool visible = AnyVisible(g);
             if (g.leaving)
@@ -227,7 +257,9 @@ public class OceanVizEcosystem : MonoBehaviour
             Count(g.species, 1);
         }
 
-        pooledGroups = groups.Count - activeGroups;
+        int megalodons = 0;
+        foreach (Group g in groups) if (g.alwaysOn) megalodons++;
+        pooledGroups = groups.Count - activeGroups - megalodons;
         UpdateSpeciesText();
     }
 
@@ -238,7 +270,7 @@ public class OceanVizEcosystem : MonoBehaviour
         foreach (var kv in pooledBySpecies) kv.Value.Clear();   // lists are kept and re-used: no garbage per check
         foreach (Group g in groups)
         {
-            if (g.active || g.fish.Length > room && room < 8) continue;   // don't squeeze a big school into a tiny gap
+            if (g.alwaysOn || g.active || g.fish.Length > room && room < 8) continue;   // don't squeeze a big school into a tiny gap
             if (!Overlaps(g.school, reachTop, reachBottom)) continue;
             if (activePerSpecies.TryGetValue(g.species, out int n) && n >= maxGroupsPerSpecies) continue;
             if (!pooledBySpecies.TryGetValue(g.species, out var list)) pooledBySpecies[g.species] = list = new List<Group>();
@@ -399,6 +431,42 @@ public class OceanVizEcosystem : MonoBehaviour
         return false;
     }
 
+    // A megalodon that starts outside its own depths or inside rock: move it into open water in its band,
+    // below the submarine if there is one (so the stalking doesn't take ages), else around where it was.
+    void EnsureInOwnWaters(Group g)
+    {
+        OceanVizSchool s = g.school;
+        Vector3 centre = FormationCentre(g, out float spread);
+        float half = 0.5f;
+        foreach (OceanVizFish f in g.fish) if (f != null) half = Mathf.Max(half, BodyLengthOf(f) * 0.5f);
+        float margin = half + Mathf.Min(spread, 6f) + 1f;
+
+        bool inBand = centre.y <= s.TopY && centre.y >= s.BottomY;
+        if (inBand && OceanVizWorld.IsOpenWater(centre, Mathf.Min(margin, half + 2f))) return;
+
+        Vector3 around = OceanVizSchool.TryGetSubmarine(out Vector3 sub, out _) ? sub : centre;
+        float top = s.TopY - margin, bottom = s.BottomY + margin;
+        if (top < bottom) top = bottom = (s.TopY + s.BottomY) * 0.5f;
+
+        for (int attempt = 0; attempt < 200; attempt++)
+        {
+            float r = Mathf.Lerp(0f, 400f, attempt / 200f) * WorldScale();
+            Vector2 off = Random.insideUnitCircle * Mathf.Max(20f, r);
+            float y = Mathf.Lerp(top, Mathf.Max(bottom, top - 300f * WorldScale()), Random.value);   // the top of its band first
+            Vector3 p = new Vector3(around.x + off.x, y, around.z + off.y);
+            if (!OceanVizWorld.IsOpenWater(p, Mathf.Min(margin, half + 2f))) continue;
+
+            Camera cam = viewCamera != null ? viewCamera : Camera.main;
+            Place(g, p, centre, around, cam);
+            Debug.Log($"[OceanViz] {s.name} started outside its own waters; moved to depth {AbyssalGarden.DepthZones.RealDepth(p.y):0} m.");
+            return;
+        }
+        Debug.LogWarning($"[OceanViz] {s.name}: couldn't find open water in its depth band to move it to.", s);
+    }
+
+    // Searches scale with the World Scale (the world is that many times bigger than the original design).
+    static float WorldScale() => Mathf.Max(1f, AbyssalGarden.Layout.Scale);
+
     // ---------------------------------------------------------------- back to the pool
     // At once (nobody can see it).
     void DeactivateNow(Group g)
@@ -429,7 +497,7 @@ public class OceanVizEcosystem : MonoBehaviour
         Group worst = null; float worstD = -1f;
         foreach (Group g in groups)
         {
-            if (!g.active || g.leaving || AnyVisible(g) || (g.chase != null && g.chase.IsHunting)) continue;
+            if (g.alwaysOn || !g.active || g.leaving || AnyVisible(g) || (g.chase != null && g.chase.IsHunting)) continue;
             float d = (CentreOf(g) - sub).sqrMagnitude;
             if (d > worstD) { worstD = d; worst = g; }
         }

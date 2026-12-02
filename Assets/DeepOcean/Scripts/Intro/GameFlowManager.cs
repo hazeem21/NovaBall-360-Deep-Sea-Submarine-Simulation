@@ -12,6 +12,11 @@ public class GameFlowManager : MonoBehaviour
     [Tooltip("XR Origin (VR)")] public Transform player;
     public Transform heliSeat;
     public Transform subSeat;
+    [Tooltip("The player's size in the world, whatever the seat's parent is scaled to. 1 = a real person: animals " +
+             "look their true size (the submarine is scaled x4, so its cabin feels roomy). Lower = you are smaller, " +
+             "so EVERYTHING around you looks bigger: 0.5 = twice as big, 0.25 = matches the x4 submarine (the cabin " +
+             "feels normal, and animals look 4x bigger). In VR this changes your eye height and eye spacing.")]
+    [Range(0.1f, 2f)] public float playerSize = 1f;
 
     [Header("Helicopter (HeliFlight + HeliRotors)")]
     public HeliFlight heliFlight;
@@ -50,7 +55,6 @@ public class GameFlowManager : MonoBehaviour
 
     Rigidbody subBody;
     bool subWasKinematic;
-    Vector3 playerWorldScale;
 
     void Awake()
     {
@@ -66,7 +70,6 @@ public class GameFlowManager : MonoBehaviour
 
     void Start()
     {
-        playerWorldScale = player.lossyScale;
         if (!heliCollision) heliCollision = heliFlight.GetComponent<HeliCollision>();
         subBody = submarine.GetComponent<Rigidbody>();
         subWasKinematic = subBody.isKinematic;
@@ -92,6 +95,8 @@ public class GameFlowManager : MonoBehaviour
 
     void Update()
     {
+        ApplyPlayerSize();   // so you can try different Player Sizes while playing
+
         if (stage == Stage.FlyingHelicopter && IsTouchingDown())
             StartCoroutine(LandAndSwitchToSubmarine());
 
@@ -183,8 +188,16 @@ public class GameFlowManager : MonoBehaviour
         player.SetParent(seat, false);
         player.localPosition = Vector3.zero;
         player.localRotation = Quaternion.identity;
-        // Keep the player's real size even if the seat's parent is scaled (the helicopter is scaled x3)
-        Vector3 s = seat.lossyScale;
-        player.localScale = new Vector3(playerWorldScale.x / s.x, playerWorldScale.y / s.y, playerWorldScale.z / s.z);
+        ApplyPlayerSize();
+    }
+
+    // The player's world size = Player Size, whatever the seat's parents are scaled to
+    // (the helicopter is scaled x3, the submarine x4).
+    void ApplyPlayerSize()
+    {
+        Transform parent = player.parent;
+        Vector3 s = parent ? parent.lossyScale : Vector3.one;
+        Vector3 wanted = new Vector3(playerSize / s.x, playerSize / s.y, playerSize / s.z);
+        if ((player.localScale - wanted).sqrMagnitude > 1e-8f) player.localScale = wanted;
     }
 }

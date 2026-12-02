@@ -9,8 +9,8 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 4996999739628784834}
-  - component: {fileID: 5956680622764365927}
-  - component: {fileID: 8272593563658487683}
+  - component: {fileID: 7676409536144591704}
+  - component: {fileID: 1011659904738716487}
   m_Layer: 8
   m_Name: Model
   m_TagString: Untagged
@@ -33,7 +33,7 @@ Transform:
   m_Children: []
   m_Father: {fileID: 7131465780005555343}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!33 &5956680622764365927
+--- !u!33 &7676409536144591704
 MeshFilter:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -41,7 +41,7 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 3078746507694135804}
   m_Mesh: {fileID: 3076014651441113415, guid: 15da9e1c7b99e274a84f365691793d1f, type: 3}
---- !u!23 &8272593563658487683
+--- !u!23 &1011659904738716487
 MeshRenderer:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -190,4 +190,6 @@ MonoBehaviour:
   onSeabed: 0
   minDepth: 1.5
   animationSpeed: 10
+  fadeTime: 1.5
   placedScale: 0
+  navSteer: {x: 0, y: 0, z: 0}

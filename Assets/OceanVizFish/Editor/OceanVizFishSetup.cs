@@ -154,6 +154,12 @@ public static class OceanVizFishSetup
         if (mesh == null) { Debug.LogWarning($"[OceanViz Fish] {p.name}: no mesh in {Path.GetFileName(glbPath)}, skipped."); return null; }
 
         Material mat = MakeMaterial(p, folder, shader, mesh);
+        // Your own models with no texture files in their folder (textures inside the .glb, several materials):
+        // keep the model's own materials instead of the OceanViz fish material.
+        bool ownLook = ExtraLength.ContainsKey(p.name)
+                       && TexturePath(folder, "base_color", "basecolor", "albedo", "diffuse") == null;
+        // Your own models made of several parts (e.g. the hawksbill turtle: 13 meshes): use the whole model.
+        bool wholeModel = skinned || (ExtraLength.ContainsKey(p.name) && model.GetComponentsInChildren<Renderer>(true).Length > 1);
 
         // Keep the size / direction you gave the prefab before (its root, and its "Model" child).
         var oldPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(PrefabFolder + "/" + p.name + ".prefab");
@@ -166,7 +172,7 @@ public static class OceanVizFishSetup
         try
         {
             GameObject body;
-            if (skinned)
+            if (wholeModel)
             {
                 // Rigged animals (cuttlefish, octopus, squid, turtle): the whole model with its bones.
                 GameObject rig = Object.Instantiate(model);
@@ -189,7 +195,7 @@ public static class OceanVizFishSetup
                 // glTFast "Mecanim" import keeps the animation as clips: play the best one with The Meg's CreatureClipPlayer.
                 if (rig.GetComponentInChildren<Animation>(true) == null)
                 {
-                    AnimationClip clip = BestClip(glbPath);
+                    AnimationClip clip = BestClip(glbPath, p.name);
                     if (clip != null) rig.AddComponent<CreatureClipPlayer>().clip = clip;
                 }
             }
@@ -230,7 +236,7 @@ public static class OceanVizFishSetup
 
             foreach (Renderer r in body.GetComponentsInChildren<Renderer>(true))
             {
-                r.sharedMaterials = Enumerable.Repeat(mat, Mathf.Max(1, r.sharedMaterials.Length)).ToArray();
+                if (!ownLook) r.sharedMaterials = Enumerable.Repeat(mat, Mathf.Max(1, r.sharedMaterials.Length)).ToArray();
                 r.shadowCastingMode = ShadowCastingMode.Off;   // like OceanViz; cheaper
             }
 
@@ -422,7 +428,16 @@ public static class OceanVizFishSetup
         { "Fin Whale",                 new Life(    0,    400, false,      1,     1) },
         { "Myctophids",                new Life(  200,   1500, false,      3,    30) },   // lanternfish: the twilight zone
         { "Megalodon",                 new Life( 1000,  11000, false,      2,     1) },
-        { "Angler Fish",               new Life( 1000,   4500, false,     12,     1) },   // your own species: lone hunters of the midnight zone   // The Meg: two of them, deep, below the thermocline
+        { "Angler Fish",               new Life( 1000,   4500, false,     12,     1) },
+        // Your models moved in from Assets/Animals
+        { "Orca",                      new Life(    0,    300, false,      2,     4) },   // pods hunting near the surface
+        { "Hawksbill Sea Turtle",      new Life(    0,     50, false,      3,     1) },   // coral reefs
+        { "Jellyfish",                 new Life(    0,   1000, false,      3,     6) },   // drifting groups
+        { "Giant Manta",               new Life(    0,    400, false,      2,     1) },   // oceanic manta (Mobula birostris)
+        { "Pacific Viperfish",         new Life(  200,   4400, false,      4,     1) },   // Chauliodus macouni: lone ambush hunter
+        { "Mosasaurus",                new Life(  300,   3000, false,      2,     1) },   // prehistoric monsters, like the megalodon
+        { "Pliosaurus",                new Life(  300,   3000, false,      2,     1) },
+        { "Kraken",                    new Life( 1500,   5000, false,      1,     1) },   // the legend of the deep   // your own species: lone hunters of the midnight zone   // The Meg: two of them, deep, below the thermocline
 
         // Deep-sea species ready for your own models: put a model (.glb / .fbx, textures optional) in
         // Assets/OceanVizFish/Species/<name>/ and run Add All Fish To Open Scene. Depths are their real ranges.
@@ -645,6 +660,14 @@ public static class OceanVizFishSetup
     static readonly Dictionary<string, float> ExtraLength = new Dictionary<string, float>
     {
         { "Angler Fish", 0.8f },
+        { "Orca", 6.5f },
+        { "Hawksbill Sea Turtle", 0.9f },
+        { "Jellyfish", 0.6f },
+        { "Giant Manta", 5f },               // wingspan (its widest side)
+        { "Pacific Viperfish", 0.25f },
+        { "Mosasaurus", 15f },
+        { "Pliosaurus", 10f },
+        { "Kraken", 12f },
         { "Hatchetfish", 0.08f },
         { "Gulper Eel", 0.8f },
         { "Vampire Squid", 0.3f },
@@ -660,6 +683,18 @@ public static class OceanVizFishSetup
     static readonly Dictionary<string, float> ExtraYaw = new Dictionary<string, float>
     {
         { "Angler Fish", -90f },
+        // These models already have the head at +Z.
+        { "Orca", 0f }, { "Hawksbill Sea Turtle", 0f }, { "Giant Manta", 0f }, { "Mosasaurus", 0f }, { "Pliosaurus", 0f },
+        { "Jellyfish", 0f }, { "Kraken", 0f },
+        // The viperfish lies along X with its head at +X (check it in the prefab; turn its Model 180 if it swims backwards).
+        { "Pacific Viperfish", -90f },
+    };
+
+    // The clip to play when a model has several (names contain this text). Otherwise the one that moves the most.
+    static readonly Dictionary<string, string> PreferredClip = new Dictionary<string, string>
+    {
+        { "Mosasaurus", "swimcasual" },
+        { "Pliosaurus", "swim_slow" },
     };
 
     static IEnumerable<Preset> ExtraSpecies()
@@ -683,6 +718,10 @@ public static class OceanVizFishSetup
             ("Hatchetfish", 0.5f, 4f, false), ("Gulper Eel", 0.3f, 1.2f, false), ("Vampire Squid", 0.35f, 1.5f, false),
             ("Dumbo Octopus", 0.25f, 1.2f, false), ("Tripod Fish", 0.15f, 1f, false), ("Sea Cucumber", 0.05f, 0.5f, true),
             ("Hadal Snailfish", 0.3f, 2f, false), ("Amphipod", 0.3f, 6f, false),
+            // your models moved in from Assets/Animals
+            ("Orca", 2.5f, 1f, false), ("Hawksbill Sea Turtle", 0.5f, 1f, false), ("Jellyfish", 0.25f, 1f, false),
+            ("Giant Manta", 0.8f, 1f, false), ("Pacific Viperfish", 0.4f, 1.5f, false), ("Mosasaurus", 1.5f, 1f, false),
+            ("Pliosaurus", 1.5f, 1f, false), ("Kraken", 0.5f, 1f, false),
         };
         foreach (var d in deep)
             yield return new Preset
@@ -742,8 +781,11 @@ public static class OceanVizFishSetup
     /// The clip that actually MOVES the most (not simply the longest one): some models carry a long "pose" clip
     /// with no movement at all (the loggerhead turtle's 11.5 s clip has 2 keys and still flippers).
     /// </summary>
-    static AnimationClip BestClip(string path)
+    static AnimationClip BestClip(string path, string species = null)
     {
+        if (species != null && PreferredClip.TryGetValue(species, out string want))
+            foreach (Object o in AssetDatabase.LoadAllAssetsAtPath(path))
+                if (o is AnimationClip pc && !pc.legacy && pc.name.ToLowerInvariant().Contains(want)) return pc;
         AnimationClip best = null;
         float bestMotion = -1f;
         foreach (Object o in AssetDatabase.LoadAllAssetsAtPath(path))
@@ -795,7 +837,7 @@ public static class OceanVizFishSetup
                 if (player == null) continue;
                 string glb = ModelPath(SpeciesFolder + "/" + root.name);
                 if (glb == null) continue;
-                AnimationClip clip = BestClip(glb);
+                AnimationClip clip = BestClip(glb, root.name);
                 if (clip == null || clip == player.clip) continue;
                 report.Add($"{root.name}: '{(player.clip != null ? player.clip.name : "none")}' -> '{clip.name}'");
                 player.clip = clip;

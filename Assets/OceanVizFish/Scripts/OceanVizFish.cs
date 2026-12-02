@@ -31,6 +31,7 @@ public class OceanVizFish : MonoBehaviour
     public float fadeTime = 1.5f;
 
     [HideInInspector] public float placedScale;   // the size the setup tool gave it, so the tool can see if you resized it
+    [HideInInspector] public Vector3 navSteer;   // set by FishNavigator: the way around the rock
 
     public Vector3 Position => rb != null ? rb.position : transform.position;
     public Vector3 Velocity => rb != null ? rb.linearVelocity : Vector3.zero;
@@ -51,7 +52,11 @@ public class OceanVizFish : MonoBehaviour
     float fade = 1f, fadeTarget = 1f;     // 0 = invisible, 1 = fully there (FishAdvancedShaderGraph's _Fade)
     float wanderSeed;
     Vector3 avoid, bump;
-    int obstacleMask, step;
+    Vector3 smoothSteer;      // the steering wish, smoothed: no left-right twitching when it flips for a moment
+    float turnSpeed;          // degrees per second right now: builds up and eases off, no snapping
+    int obstacleMask, groundMask, step;
+    Collider body;                                    // its own Box Collider
+    static readonly RaycastHit[] castHits = new RaycastHit[8];
 
     void Awake()
     {
@@ -61,10 +66,14 @@ public class OceanVizFish : MonoBehaviour
         rb.interpolation = RigidbodyInterpolation.Interpolate;    // smooth movement on screen
         rb.collisionDetectionMode = CollisionDetectionMode.ContinuousSpeculative;
 
-        // Fish on the "Fish" layer don't collide with or avoid each other, so a school doesn't push itself apart.
+        // Animals are solid to each other: they bump and can't pass through one another, and they look out for each
+        // other. Only fish of the SAME school ignore each other's bodies (see OnEnable): they keep their spacing by
+        // steering, so a tight school doesn't shove itself apart.
         int layer = gameObject.layer;
-        if (layer != 0) Physics.IgnoreLayerCollision(layer, layer, true);
-        obstacleMask = layer != 0 ? ~(1 << layer) : Physics.DefaultRaycastLayers;
+        if (layer != 0) Physics.IgnoreLayerCollision(layer, layer, false);   // undo the old "fish ignore fish" setting
+        obstacleMask = Physics.DefaultRaycastLayers;
+        groundMask = layer != 0 ? ~(1 << layer) : Physics.DefaultRaycastLayers;   // crawlers stand on the ground, not on fish
+        body = GetComponent<Collider>();
 
         renderers = GetComponentsInChildren<Renderer>();
         block = new MaterialPropertyBlock();
@@ -83,11 +92,19 @@ public class OceanVizFish : MonoBehaviour
         speedFactor = Random.Range(0.92f, 1.08f);   // not every fish exactly the same speed
         animTime = Random.value * 100f;             // not every tail in step
         wanderSeed = Random.value * 1000f;
+        smoothSteer = transform.forward;
     }
 
     void OnEnable()
     {
-        if (school != null) school.Join(this);
+        if (school != null)
+        {
+            school.Join(this);
+            // School mates don't collide (re-done every time: switching a collider off forgets it).
+            if (body != null)
+                foreach (OceanVizFish other in school.Members)
+                    if (other != null && other != this && other.body != null) Physics.IgnoreCollision(body, other.body, true);
+        }
         // (Re)start the bone animation every time the animal is switched on: the ecosystem re-uses animals,
         // and a legacy Animation does not always carry on by itself after its object was switched off.
         var anim = GetComponentInChildren<Animation>();
@@ -121,6 +138,7 @@ public class OceanVizFish : MonoBehaviour
         rb.rotation = rotation;
         if (!rb.isKinematic) { rb.linearVelocity = Vector3.zero; rb.angularVelocity = Vector3.zero; }
         bumpUntil = 0f; avoid = Vector3.zero;
+        smoothSteer = rotation * Vector3.forward; turnSpeed = 0f;
     }
 
     void Update()
@@ -149,8 +167,10 @@ public class OceanVizFish : MonoBehaviour
         Vector3 steer = Vector3.zero;
         float catchUp = 0f;
 
-        // 1. Towards the school's next place.
-        if (school.HasGoal)
+        // 1. Towards the school's next place (around the rock, if FishNavigator found a way).
+        if (navSteer != Vector3.zero && !school.Overridden)
+            steer += navSteer;
+        else if (school.HasGoal)
         {
             Vector3 toGoal = school.Goal - pos;
             if (onSeabed) toGoal.y = 0f;
@@ -174,8 +194,7 @@ public class OceanVizFish : MonoBehaviour
         {
             avoid = Vector3.zero;
             float look = bodyLength + speed * 2f;
-            if (Physics.SphereCast(rb.worldCenterOfMass, bodyRadius, forward, out RaycastHit hit, look,
-                                   obstacleMask, QueryTriggerInteraction.Ignore))
+            if (NearestAhead(look, out RaycastHit hit))
                 if (!(school.Overridden && hit.rigidbody != null && hit.rigidbody == school.OverrideTarget))   // a hunter doesn't dodge its prey
                     avoid = hit.normal * (0.5f + 2f * (1f - hit.distance / look));
         }
@@ -204,19 +223,51 @@ public class OceanVizFish : MonoBehaviour
         if (school.Overridden) { }   // hunting: at any depth
         else if (pos.y > school.TopY) steer.y -= 0.5f + (pos.y - school.TopY) * 0.3f;
         else if (pos.y < school.BottomY) steer.y += 0.5f + (school.BottomY - pos.y) * 0.3f;
-        if (pos.y > OceanVizWorld.SurfaceY - minDepth) steer.y = Mathf.Min(steer.y, -0.5f);
+        // How deep its CENTRE must stay so no part of it breaks the surface. minDepth was set by the setup tool from
+        // the model's own size; an animal you made bigger in the scene (e.g. the megalodon) needs more: its real,
+        // scaled body (half its height, plus room for the head or tail when it tilts up).
+        float surfaceGap = Mathf.Max(minDepth, halfHeight + bodyLength * 0.25f);
+        if (pos.y > OceanVizWorld.SurfaceY - surfaceGap) steer.y = Mathf.Min(steer.y, -0.5f);
 
-        // Turn smoothly (never upside down), then swim forward.
-        Vector3 dir = LimitPitch(steer.sqrMagnitude > 0.0001f ? steer : forward, onSeabed ? 0f : 0.5f);
+        // Smooth the wish, so a rock seen on one step and not the next, or a school-mate's push, doesn't make the
+        // animal twitch left and right. Quicker when it matters (hunting, fleeing, a rock ahead).
+        float response = school.Overridden || school.Fleeing ? 8f : (avoid != Vector3.zero ? 5f : 3f);
+        smoothSteer = Vector3.Lerp(smoothSteer, steer, 1f - Mathf.Exp(-response * dt));
+        if (pos.y > OceanVizWorld.SurfaceY - surfaceGap) smoothSteer.y = Mathf.Min(smoothSteer.y, -0.5f);
+
+        // Turn smoothly (never upside down): the turn builds up, then eases off as it lines up. Then swim forward.
+        Vector3 dir = LimitPitch(smoothSteer.sqrMagnitude > 0.0001f ? smoothSteer : forward, onSeabed ? 0f : 0.5f);
         float turn = school.Overridden ? school.OverrideTurnRate : turnRate * (school.Fleeing ? 2f : 1f);
-        rb.MoveRotation(Quaternion.RotateTowards(rb.rotation, Quaternion.LookRotation(dir, Vector3.up), turn * dt));
+        Quaternion target = Quaternion.LookRotation(dir, Vector3.up);
+        float wantTurn = Mathf.Min(turn, Quaternion.Angle(rb.rotation, target) * 4f);   // ease off near the end
+        turnSpeed = Mathf.MoveTowards(turnSpeed, wantTurn, turn * 4f * dt);              // ~1/4 s to full turn
+        rb.MoveRotation(Quaternion.RotateTowards(rb.rotation, target, turnSpeed * dt));
 
         float swimSpeed = school.Overridden ? school.OverrideSpeed : speed * speedFactor * (1f + catchUp) * school.SpeedBoost;
         if (!school.HasGoal) swimSpeed *= 0.8f;   // the school is still choosing where to go: cruise on, don't stall
         Vector3 wantVelocity = rb.rotation * Vector3.forward * swimSpeed;
         if (onSeabed) wantVelocity.y = HoldOnSeabed(pos);
+        // No sliding sideways after a turn: the sideways part of the speed fades quickly (except during a bump).
+        Vector3 vel = rb.linearVelocity;
+        if (Time.time >= bumpUntil)
+        {
+            Vector3 ahead = rb.rotation * Vector3.forward;
+            Vector3 sideways = vel - ahead * Vector3.Dot(vel, ahead);
+            if (onSeabed) sideways.y = 0f;
+            vel -= sideways * (1f - Mathf.Exp(-4f * dt));
+        }
         // MoveTowards (not "=") lets a bump push the fish for a moment before it swims on.
-        rb.linearVelocity = Vector3.MoveTowards(rb.linearVelocity, wantVelocity, (swimSpeed * 2f + 1f) * dt);
+        rb.linearVelocity = Vector3.MoveTowards(vel, wantVelocity, (swimSpeed * 2f + 1f) * dt);
+
+        // Hard ceiling: never leave the water, whatever the steering wants. (Steering alone is too slow for a big,
+        // fast animal: it would overshoot into the air before it had turned down.)
+        float roof = OceanVizWorld.SurfaceY - Mathf.Max(minDepth * 0.5f, surfaceGap * 0.8f);
+        if (pos.y > roof)
+        {
+            Vector3 v = rb.linearVelocity;
+            v.y = Mathf.Min(v.y, -0.5f - (pos.y - roof) * 2f);
+            rb.linearVelocity = v;
+        }
     }
 
     // Pushes away from school mates that are closer than the school's spacing.
@@ -236,6 +287,25 @@ public class OceanVizFish : MonoBehaviour
         return Vector3.ClampMagnitude(push, 3f);
     }
 
+    // The nearest thing ahead (rock, the submarine, another animal), skipping itself and its own school mates.
+    bool NearestAhead(float look, out RaycastHit nearest)
+    {
+        nearest = default;
+        int n = Physics.SphereCastNonAlloc(rb.worldCenterOfMass, bodyRadius, transform.forward, castHits, look,
+                                           obstacleMask, QueryTriggerInteraction.Ignore);
+        bool found = false;
+        for (int i = 0; i < n; i++)
+        {
+            RaycastHit h = castHits[i];
+            if (h.distance <= 0f) continue;                       // already touching at the start (e.g. its own body)
+            if (h.collider == body || (h.rigidbody != null && h.rigidbody == rb)) continue;
+            var other = h.rigidbody != null ? h.rigidbody.GetComponent<OceanVizFish>() : null;
+            if (other != null && other.school == school) continue;   // school mates: kept apart by Separation
+            if (!found || h.distance < nearest.distance) { nearest = h; found = true; }
+        }
+        return found;
+    }
+
     // Keeps a direction within maxY (0.5 = 30 degrees) of level, so the fish never swims straight up or flips over.
     static Vector3 LimitPitch(Vector3 dir, float maxY)
     {
@@ -250,7 +320,7 @@ public class OceanVizFish : MonoBehaviour
     float HoldOnSeabed(Vector3 pos)
     {
         Vector3 from = pos + Vector3.up * (halfHeight * 0.9f);   // starts inside its own body, so the ray skips it
-        if (Physics.Raycast(from, Vector3.down, out RaycastHit hit, 6f, obstacleMask, QueryTriggerInteraction.Ignore))
+        if (Physics.Raycast(from, Vector3.down, out RaycastHit hit, 6f, groundMask, QueryTriggerInteraction.Ignore))
             return Mathf.Clamp((hit.point.y + halfHeight - pos.y) * 5f, -2f, 2f);
         return 0f;   // no ground yet (the abyss is still being built): wait
     }

@@ -2,151 +2,151 @@
     "items": [
         {
             "species": "Angler Fish",
-            "scale": 2.000000238418579
+            "scale": 4.000000953674316
         },
         {
             "species": "Atlantic Blue Marlin",
-            "scale": 2.000000476837158
+            "scale": 4.000001907348633
         },
         {
             "species": "Atlantic Bonito",
-            "scale": 2.000000238418579
+            "scale": 4.000000953674316
         },
         {
             "species": "Atlantic Sailfish",
-            "scale": 2.000000238418579
+            "scale": 4.000000953674316
         },
         {
             "species": "Blue Shark",
-            "scale": 2.0
+            "scale": 4.0
         },
         {
             "species": "Cod",
-            "scale": 2.0
+            "scale": 4.0
         },
         {
             "species": "Common Bottlenose Dolphin",
-            "scale": 2.0
+            "scale": 4.0
         },
         {
             "species": "Common Cuttlefish",
-            "scale": 2.000000238418579
+            "scale": 4.000000953674316
         },
         {
             "species": "Common Dentex",
-            "scale": 2.0
+            "scale": 4.000000476837158
         },
         {
             "species": "Common Dolphin",
-            "scale": 2.000000238418579
+            "scale": 4.000000953674316
         },
         {
             "species": "Common Octopus",
-            "scale": 2.0
+            "scale": 12.000001907348633
         },
         {
             "species": "Damselfish",
-            "scale": 2.0
+            "scale": 4.000000476837158
         },
         {
             "species": "Dungon",
-            "scale": 3.1793205738067629
+            "scale": 6.358642101287842
         },
         {
             "species": "European Anchovy",
-            "scale": 2.0
+            "scale": 4.0
         },
         {
             "species": "European Hake",
-            "scale": 2.000000238418579
+            "scale": 4.000000953674316
         },
         {
             "species": "European Pilchard",
-            "scale": 2.0
+            "scale": 4.0
         },
         {
             "species": "European Squid",
-            "scale": 2.000000238418579
+            "scale": 4.000000476837158
         },
         {
             "species": "Fin Whale",
-            "scale": 5.352783203125
+            "scale": 10.70556926727295
         },
         {
             "species": "Great White Shark",
-            "scale": 4.276423931121826
+            "scale": 8.552847862243653
         },
         {
             "species": "Green Crab",
-            "scale": 2.0
+            "scale": 4.0
         },
         {
             "species": "Grouper",
-            "scale": 2.0
+            "scale": 4.0
         },
         {
             "species": "Little Tunny",
-            "scale": 2.0
+            "scale": 4.0
         },
         {
             "species": "Loggerhead Sea Turtle",
-            "scale": 2.000000238418579
+            "scale": 4.000000476837158
         },
         {
             "species": "Mahi Mahi",
-            "scale": 2.0
+            "scale": 4.0
         },
         {
             "species": "Manta Ray",
-            "scale": 2.0
+            "scale": 4.0
         },
         {
             "species": "Mediterranean Parrotfish",
-            "scale": 2.0
+            "scale": 4.0
         },
         {
             "species": "Megalodon",
-            "scale": 19.056310653686525
+            "scale": 38.11262130737305
         },
         {
             "species": "Monk Seal",
-            "scale": 2.000000238418579
+            "scale": 4.000000476837158
         },
         {
             "species": "Myctophids",
-            "scale": 2.0
+            "scale": 4.0
         },
         {
             "species": "Ocean Sunfish",
-            "scale": 2.0
+            "scale": 4.0
         },
         {
             "species": "Red Mullet",
-            "scale": 2.0
+            "scale": 4.0
         },
         {
             "species": "Sea Bass",
-            "scale": 2.000000238418579
+            "scale": 4.000000476837158
         },
         {
             "species": "Shortfin Mako",
-            "scale": 2.0
+            "scale": 4.0
         },
         {
             "species": "Striped Dolphin",
-            "scale": 2.6334164142608644
+            "scale": 5.2668328285217289
         },
         {
             "species": "Swordfish",
-            "scale": 2.000000238418579
+            "scale": 4.000000476837158
         },
         {
             "species": "Thresher Shark",
-            "scale": 4.115200519561768
+            "scale": 8.230401992797852
         },
         {
             "species": "Whale Shark",
-            "scale": 3.9971556663513185
+            "scale": 7.994312286376953
         }
     ]
 }
