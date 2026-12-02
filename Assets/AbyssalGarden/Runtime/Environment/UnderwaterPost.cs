@@ -72,7 +72,7 @@ namespace AbyssalGarden
 #if ABYSS_URP
             if (urpBloom != null)
             {
-                float deep = OceanAtmosphere.Deepness(transform.position.y / Layout.Scale);
+                float deep = OceanAtmosphere.Deepness(Layout.DesignY(transform.position.y));
                 urpBloom.intensity.value = Mathf.Lerp(0.45f, 1.1f, deep) * bloom;
             }
 #endif
@@ -94,7 +94,7 @@ namespace AbyssalGarden
             Graphics.Blit(src, rts[0], mat, 0);
             for (int i = 1; i < N; i++) Graphics.Blit(rts[i - 1], rts[i], mat, 1);
             for (int i = N - 1; i > 0; i--) Graphics.Blit(rts[i], rts[i - 1], mat, 2);
-            float deep = OceanAtmosphere.Deepness(transform.position.y / Layout.Scale);
+            float deep = OceanAtmosphere.Deepness(Layout.DesignY(transform.position.y));
             mat.SetVector("_AG_PostParams", new Vector4(Mathf.Lerp(1, 2.2f, deep) * bloom * 4, vignette, 0, 0));
             mat.SetTexture("_AG_Bloom", rts[0]);
             Graphics.Blit(src, dst, mat, 3);

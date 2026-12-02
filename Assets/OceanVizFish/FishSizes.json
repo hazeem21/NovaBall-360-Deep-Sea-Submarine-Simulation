@@ -1,32 +1,152 @@
 {
     "items": [
         {
+            "species": "Angler Fish",
+            "scale": 2.000000238418579
+        },
+        {
+            "species": "Atlantic Blue Marlin",
+            "scale": 2.000000476837158
+        },
+        {
+            "species": "Atlantic Bonito",
+            "scale": 2.000000238418579
+        },
+        {
+            "species": "Atlantic Sailfish",
+            "scale": 2.000000238418579
+        },
+        {
+            "species": "Blue Shark",
+            "scale": 2.0
+        },
+        {
+            "species": "Cod",
+            "scale": 2.0
+        },
+        {
+            "species": "Common Bottlenose Dolphin",
+            "scale": 2.0
+        },
+        {
+            "species": "Common Cuttlefish",
+            "scale": 2.000000238418579
+        },
+        {
+            "species": "Common Dentex",
+            "scale": 2.0
+        },
+        {
+            "species": "Common Dolphin",
+            "scale": 2.000000238418579
+        },
+        {
+            "species": "Common Octopus",
+            "scale": 2.0
+        },
+        {
+            "species": "Damselfish",
+            "scale": 2.0
+        },
+        {
             "species": "Dungon",
-            "scale": 1.5896602869033814
+            "scale": 3.1793205738067629
+        },
+        {
+            "species": "European Anchovy",
+            "scale": 2.0
+        },
+        {
+            "species": "European Hake",
+            "scale": 2.000000238418579
+        },
+        {
+            "species": "European Pilchard",
+            "scale": 2.0
+        },
+        {
+            "species": "European Squid",
+            "scale": 2.000000238418579
         },
         {
             "species": "Fin Whale",
-            "scale": 2.6763908863067629
+            "scale": 5.352783203125
         },
         {
             "species": "Great White Shark",
-            "scale": 2.138211965560913
+            "scale": 4.276423931121826
+        },
+        {
+            "species": "Green Crab",
+            "scale": 2.0
+        },
+        {
+            "species": "Grouper",
+            "scale": 2.0
+        },
+        {
+            "species": "Little Tunny",
+            "scale": 2.0
+        },
+        {
+            "species": "Loggerhead Sea Turtle",
+            "scale": 2.000000238418579
+        },
+        {
+            "species": "Mahi Mahi",
+            "scale": 2.0
+        },
+        {
+            "species": "Manta Ray",
+            "scale": 2.0
+        },
+        {
+            "species": "Mediterranean Parrotfish",
+            "scale": 2.0
         },
         {
             "species": "Megalodon",
-            "scale": 9.528154373168946
+            "scale": 19.056310653686525
+        },
+        {
+            "species": "Monk Seal",
+            "scale": 2.000000238418579
+        },
+        {
+            "species": "Myctophids",
+            "scale": 2.0
+        },
+        {
+            "species": "Ocean Sunfish",
+            "scale": 2.0
+        },
+        {
+            "species": "Red Mullet",
+            "scale": 2.0
+        },
+        {
+            "species": "Sea Bass",
+            "scale": 2.000000238418579
+        },
+        {
+            "species": "Shortfin Mako",
+            "scale": 2.0
         },
         {
             "species": "Striped Dolphin",
-            "scale": 1.3167082071304322
+            "scale": 2.6334164142608644
+        },
+        {
+            "species": "Swordfish",
+            "scale": 2.000000238418579
         },
         {
             "species": "Thresher Shark",
-            "scale": 2.0576000213623049
+            "scale": 4.115200519561768
         },
         {
             "species": "Whale Shark",
-            "scale": 1.99857759475708
+            "scale": 3.9971556663513185
         }
     ]
 }

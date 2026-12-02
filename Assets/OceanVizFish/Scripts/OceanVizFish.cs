@@ -26,14 +26,21 @@ public class OceanVizFish : MonoBehaviour
     [Tooltip("How fast the body wiggles (OceanViz 'animation_speed').")]
     public float animationSpeed = 5f;
 
+    [Header("Appearing")]
+    [Tooltip("Seconds to dissolve in when the ecosystem brings this animal in, and out when it leaves.")]
+    public float fadeTime = 1.5f;
+
     [HideInInspector] public float placedScale;   // the size the setup tool gave it, so the tool can see if you resized it
 
     public Vector3 Position => rb != null ? rb.position : transform.position;
     public Vector3 Velocity => rb != null ? rb.linearVelocity : Vector3.zero;
     public float BodyLength => bodyLength;
+    /// <summary>Fully dissolved away (after FadeOut): the ecosystem can switch it off now.</summary>
+    public bool FadedOut => fade <= 0f && fadeTarget <= 0f;
 
     static readonly int AccumulatedTimeId = Shader.PropertyToID("_AccumulatedTime");
     static readonly int AnimationSpeedId = Shader.PropertyToID("_AnimationSpeed");
+    static readonly int FadeId = Shader.PropertyToID("_Fade");
 
     Rigidbody rb;
     Renderer[] renderers;
@@ -41,6 +48,8 @@ public class OceanVizFish : MonoBehaviour
     OceanVizSchool school;
     float bodyLength = 0.5f, bodyRadius = 0.1f, halfHeight = 0.1f;
     float speedFactor = 1f, animTime, bumpUntil;
+    float fade = 1f, fadeTarget = 1f;     // 0 = invisible, 1 = fully there (FishAdvancedShaderGraph's _Fade)
+    float wanderSeed;
     Vector3 avoid, bump;
     int obstacleMask, step;
 
@@ -71,24 +80,47 @@ public class OceanVizFish : MonoBehaviour
         school = GetComponentInParent<OceanVizSchool>();
         if (school == null) school = gameObject.AddComponent<OceanVizSchool>();
         step = Random.Range(0, 2);   // spread the look-ahead checks over two physics steps
-    }
-
-    void OnEnable() { if (school != null) school.Join(this); }
-    void OnDisable() { if (school != null) school.Leave(this); }
-
-    void Start()
-    {
         speedFactor = Random.Range(0.92f, 1.08f);   // not every fish exactly the same speed
         animTime = Random.value * 100f;             // not every tail in step
+        wanderSeed = Random.value * 1000f;
+    }
 
-        // Bone animation imported as a legacy Animation (glTFast "Legacy" import).
+    void OnEnable()
+    {
+        if (school != null) school.Join(this);
+        // (Re)start the bone animation every time the animal is switched on: the ecosystem re-uses animals,
+        // and a legacy Animation does not always carry on by itself after its object was switched off.
         var anim = GetComponentInChildren<Animation>();
-        if (anim != null)
+        if (anim != null && anim.GetClipCount() > 0)
         {
             anim.wrapMode = WrapMode.Loop;
             anim.Play();
             foreach (AnimationState state in anim) { state.time = Random.value * state.length; state.speed = speedFactor; }
         }
+    }
+
+    void OnDisable() { if (school != null) school.Leave(this); }
+
+    /// <summary>Start invisible and dissolve in (the ecosystem just brought this animal in).</summary>
+    public void FadeIn() { fade = 0f; fadeTarget = 1f; }
+    /// <summary>Dissolve away (the ecosystem is sending this animal back to the pool).</summary>
+    public void FadeOut() { fadeTarget = 0f; }
+    /// <summary>Fully there at once (no fade).</summary>
+    public void ShowNow() { fade = fadeTarget = 1f; }
+
+    /// <summary>
+    /// Moves the animal somewhere else at once (the ecosystem re-using it). Sets the Rigidbody too, so the
+    /// interpolation doesn't draw one frame at the old place, and stops any old speed.
+    /// </summary>
+    public void Teleport(Vector3 position, Quaternion rotation)
+    {
+        transform.SetPositionAndRotation(position, rotation);
+        if (rb == null) rb = GetComponent<Rigidbody>();
+        if (rb == null) return;
+        rb.position = position;
+        rb.rotation = rotation;
+        if (!rb.isKinematic) { rb.linearVelocity = Vector3.zero; rb.angularVelocity = Vector3.zero; }
+        bumpUntil = 0f; avoid = Vector3.zero;
     }
 
     void Update()
@@ -97,12 +129,15 @@ public class OceanVizFish : MonoBehaviour
         float swim = Mathf.Clamp(rb.linearVelocity.magnitude / Mathf.Max(0.01f, speed * speedFactor), 0.3f, 2f);
         animTime += Time.deltaTime * animationSpeed * speedFactor * swim;
         if (animTime > 100000f) animTime -= 100000f;
+        fade = Mathf.MoveTowards(fade, fadeTarget, Time.deltaTime / Mathf.Max(0.05f, fadeTime));
+        float shownFade = fade * fade * (3f - 2f * fade);   // ease in and out
         foreach (Renderer r in renderers)
         {
-            if (r == null) continue;
+            if (r == null || !r.isVisible) continue;   // off screen: the clock keeps running, nothing to draw
             r.GetPropertyBlock(block);
             block.SetFloat(AccumulatedTimeId, animTime);
             block.SetFloat(AnimationSpeedId, animationSpeed * speedFactor);
+            block.SetFloat(FadeId, shownFade);
             r.SetPropertyBlock(block);
         }
     }
@@ -133,8 +168,9 @@ public class OceanVizFish : MonoBehaviour
             catchUp = Mathf.Clamp(Vector3.Dot(toCentre, forward) / (school.Spacing * 4f), -0.3f, 0.6f);
         }
 
-        // 3. Look ahead for rocks, the submarine and other creatures (every other step, to save time).
-        if ((++step & 1) == 0)
+        // 3. Look ahead for rocks, the submarine and other creatures (every other step, to save time;
+        //    every 4th while the ecosystem has this school in low detail: off screen or far away).
+        if ((++step & (school.LowDetail ? 3 : 1)) == 0)
         {
             avoid = Vector3.zero;
             float look = bodyLength + speed * 2f;
@@ -145,6 +181,15 @@ public class OceanVizFish : MonoBehaviour
         }
         steer += avoid;
         if (Time.time < bumpUntil) steer += bump;
+
+        // 3a. A gentle wander, so the path curves naturally instead of running on rails.
+        if (!school.Overridden)
+        {
+            float t = Time.time * 0.15f;
+            steer += new Vector3(Mathf.PerlinNoise(t, wanderSeed) - 0.5f,
+                                 (Mathf.PerlinNoise(wanderSeed, t) - 0.5f) * 0.3f,
+                                 Mathf.PerlinNoise(t + 31.7f, wanderSeed + 17.3f) - 0.5f) * 0.6f;
+        }
 
         // 3b. Scared of the submarine: each fish also darts away from it when it is very close.
         if (school.Scared && OceanVizSchool.TryGetSubmarine(out Vector3 subPos, out _))
@@ -167,7 +212,7 @@ public class OceanVizFish : MonoBehaviour
         rb.MoveRotation(Quaternion.RotateTowards(rb.rotation, Quaternion.LookRotation(dir, Vector3.up), turn * dt));
 
         float swimSpeed = school.Overridden ? school.OverrideSpeed : speed * speedFactor * (1f + catchUp) * school.SpeedBoost;
-        if (!school.HasGoal) swimSpeed *= 0.3f;   // the school is still choosing where to go
+        if (!school.HasGoal) swimSpeed *= 0.8f;   // the school is still choosing where to go: cruise on, don't stall
         Vector3 wantVelocity = rb.rotation * Vector3.forward * swimSpeed;
         if (onSeabed) wantVelocity.y = HoldOnSeabed(pos);
         // MoveTowards (not "=") lets a bump push the fish for a moment before it swims on.

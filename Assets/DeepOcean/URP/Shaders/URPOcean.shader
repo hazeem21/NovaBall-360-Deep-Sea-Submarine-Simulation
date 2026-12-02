@@ -88,6 +88,12 @@ Shader "DeepOcean/URP Ocean"
             float4 _OceanCabinHalfSize;
             float _OceanCabinEnabled;
 
+            // "Dry rooms" inside buildings (e.g. the ManaOne research centre), set by OceanDryZones.cs.
+            // Each matrix maps world space onto the cube -1..1 of one room; no water is drawn inside.
+            #define OCEAN_MAX_DRY_BOXES 32
+            float4x4 _OceanDryBoxes[OCEAN_MAX_DRY_BOXES];
+            int _OceanDryBoxCount;
+
             struct Attributes
             {
                 float4 positionOS : POSITION;
@@ -170,6 +176,14 @@ Shader "DeepOcean/URP Ocean"
                 {
                     float3 lp = mul(_OceanCabinWorldToLocal, float4(i.positionWS, 1.0)).xyz / max(_OceanCabinHalfSize.xyz, 0.001);
                     if (dot(lp, lp) < 1.0) discard;
+                }
+
+                // ---- keep the rooms of buildings dry ----
+                int dryCount = min(_OceanDryBoxCount, OCEAN_MAX_DRY_BOXES);
+                for (int d = 0; d < dryCount; d++)
+                {
+                    float3 bp = mul(_OceanDryBoxes[d], float4(i.positionWS, 1.0)).xyz;
+                    if (all(abs(bp) < 1.0)) discard;
                 }
 
                 // ---- per-pixel normal from the big waves + small ripples ----

@@ -50,7 +50,7 @@ namespace AbyssalGarden
             if (InputBridge.Click() && !Frozen) { Cursor.lockState = CursorLockMode.Locked; Cursor.visible = false; }
             if (InputBridge.Pressed(KeyCode.Escape)) { Cursor.lockState = CursorLockMode.None; Cursor.visible = true; }
             if (InputBridge.Pressed(KeyCode.F) || InputBridge.Pressed(KeyCode.L)) { lampOn = !lampOn; lampTouched = true; }
-            if (!lampTouched && !autoLampDone && transform.position.y < -175 * Layout.Scale) { lampOn = true; autoLampDone = true; }
+            if (!lampTouched && !autoLampDone && Layout.DesignY(transform.position.y) < -175) { lampOn = true; autoLampDone = true; }
             if (Frozen) return;
 
             // mouse look (radians per pixel, smoothed like the original)
@@ -80,7 +80,7 @@ namespace AbyssalGarden
             // stay under the surface and inside the world
             Vector3 p = transform.position;
             if (p.y + move.y > -1.2f) move.y = -1.2f - p.y;
-            if (p.y + move.y < floorLimit * Layout.Scale) move.y = floorLimit * Layout.Scale - p.y;
+            if (p.y + move.y < Layout.WorldY(floorLimit)) move.y = Layout.WorldY(floorLimit) - p.y;
             var flags = cc.Move(move);
             if ((flags & CollisionFlags.Sides) != 0 || (flags & CollisionFlags.Above) != 0 || (flags & CollisionFlags.Below) != 0) vel = cc.velocity;
         }

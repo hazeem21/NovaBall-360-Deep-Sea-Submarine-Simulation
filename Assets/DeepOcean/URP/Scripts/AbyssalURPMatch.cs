@@ -144,7 +144,7 @@ public class AbyssalURPMatch : MonoBehaviour
 
         // ---- the Abyssal water at the camera (as OceanAtmosphere.Apply and AbyssalCommon.cginc work it out) ----
         realDepthMetres = DepthZones.RealDepth(cam.transform.position.y);
-        Vector3 cp = cam.transform.position / Layout.Scale;   // the Abyssal water is worked out in design space (World Scale)
+        Vector3 cp = Layout.ToDesign(cam.transform.position);   // the Abyssal water is worked out in design space (World Scale)
         float y = Mathf.Min(cp.y, 0f);
         float zx = cp.x - Layout.Purple.x, zz = cp.z - Layout.Purple.y;                 // the purple sponge garden
         float z = Mathf.Clamp01((44f - Mathf.Sqrt(zx * zx + zz * zz)) / 18f); z = z * z * (3f - 2f * z);

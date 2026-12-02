@@ -28,8 +28,33 @@ namespace AbyssalGarden
         /// <summary>Reads the World Scale setting again (after it was changed).</summary>
         public static void RefreshScale() { scale = -1; }
 
-        public static Vector3 ToWorld(Vector3 design) => design * Scale;
-        public static Vector3 ToDesign(Vector3 world) => world / Scale;
+        // ---------------------------------------------------------------- world position
+        // The whole world also MOVES with the Abyssal World object: world = design * Scale + Origin.
+        // AbyssalWorld keeps Origin equal to its position (and saves it in AbyssalWorldSettings, so scripts in the
+        // main scene know it before the environment scene has loaded).
+        static bool originKnown;
+        static Vector3 origin;
+
+        /// <summary>World position of the garden's centre (design 0,0,0): where the Abyssal World object stands.</summary>
+        public static Vector3 Origin
+        {
+            get
+            {
+                if (!originKnown)
+                {
+                    var settings = Resources.Load<AbyssalWorldSettings>("AbyssalWorldSettings");
+                    origin = settings != null ? settings.worldOrigin : Vector3.zero;
+                    originKnown = true;
+                }
+                return origin;
+            }
+            set { origin = value; originKnown = true; }
+        }
+
+        public static Vector3 ToWorld(Vector3 design) => design * Scale + Origin;
+        public static Vector3 ToDesign(Vector3 world) => (world - Origin) / Scale;
+        public static float WorldY(float designY) => designY * Scale + Origin.y;
+        public static float DesignY(float worldY) => (worldY - Origin.y) / Scale;
 
         // ---------------------------------------------------------------- the original garden (world.js)
         // designed rock masses: ax, az, bx, bz, radius, top, overhang, waist

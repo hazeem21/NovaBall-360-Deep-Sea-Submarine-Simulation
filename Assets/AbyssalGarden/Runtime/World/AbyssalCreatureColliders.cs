@@ -172,7 +172,7 @@ namespace AbyssalGarden
         {
             PoseDesign(gr, i, t, out pos, out rot, out size);
             float S = Layout.Scale;   // the formulas work in design space; the world is Scale times bigger
-            pos *= S;
+            pos = pos * S + Layout.Origin;
             size *= S;
         }
 

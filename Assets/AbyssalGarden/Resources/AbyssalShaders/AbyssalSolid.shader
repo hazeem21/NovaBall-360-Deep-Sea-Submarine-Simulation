@@ -45,7 +45,7 @@ Shader "Abyssal/Solid"
             w.y += sin(_AG_Time.x * .3 + C.y * 40.) * C.w;
             o.n = qrot(B, v.normal); o.op = v.vertex.xyz * A.w + C.y * 37.; o.on = v.normal; o.m = C; o.q = B; o.ao = float3(v.uv.x, 1., 1.);
         #else
-            w = mul(unity_ObjectToWorld, float4(v.vertex.xyz, 1.)).xyz / agS();   // terrain object is scaled: back to design space
+            w = agD(mul(unity_ObjectToWorld, float4(v.vertex.xyz, 1.)).xyz);   // terrain object is scaled: back to design space
             float3 nn = UnityObjectToWorldNormal(v.normal);
             o.n = nn; o.op = w; o.on = nn; o.m = float4(_Mat, 0., 1., 0.); o.q = float4(0., 0., 0., 1.); o.ao = float3(1., v.color.r, v.color.g);
         #endif

@@ -74,7 +74,7 @@ Shader "Abyssal/Rays"
                     {
                         float tt = (n + j) * dt;
                         float3 p = ro + rd * tt;
-                        a += lampE(p) * exp(-_AG_Sigma.rgb * tt) * ss(.4, 2.5, length(p * agS() - _AG_Lamp.xyz)) * step(0., cabinClip(p));
+                        a += lampE(p) * exp(-_AG_Sigma.rgb * tt) * ss(.4, 2.5, length(agW(p) - _AG_Lamp.xyz)) * step(0., cabinClip(p));
                     }
                     float g = .55 + .45 * pow(max(dot(rd, _AG_LampDir.xyz), 0.), 4.);
                     acc += a * dt * float3(.010, .016, .022) * .2 * g * _AG_Far.w * _AG_BeamScale; // a faint bluish cone (scattering, not the red-heavy absorption)

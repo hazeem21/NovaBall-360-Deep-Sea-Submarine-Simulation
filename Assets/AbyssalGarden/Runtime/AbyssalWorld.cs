@@ -29,6 +29,8 @@ namespace AbyssalGarden
 
         [Header("Scene")]
         public bool buildOnPlay = true;
+        [Tooltip("Also build the world in Edit mode, so it shows in the Scene and Game views without pressing Play. It rebuilds by itself after script reloads, opening the scene and leaving Play mode.")]
+        public bool previewInEditor = true;
         public DiverController diver;
         public DiveHUD hud;
         [Tooltip("Viewpoint the diver starts at (0-5 garden, 6 rim, 7 twilight, 8 midnight, 9 abyss, 10 hadal).")] public int startView = 0;
@@ -44,6 +46,29 @@ namespace AbyssalGarden
                  "the underwater lighting can't draw them in the open air, so they would show as a flat blue band on the horizon. " +
                  "Their colliders stay, so the edge of the world still stops the submarine.")]
         public bool hideAboveWater = true;
+
+        [Header("Sea Surface (when Draw Water Surface is on)")]
+        [Tooltip("Water colour where the sea is shallow (cetek): over sand banks, reef tops, near the shore.")]
+        public Color shallowWaterColour = new Color(0.45f, 0.95f, 0.86f);
+        [Tooltip("Water colour over medium depths.")]
+        public Color midWaterColour = new Color(0.05f, 0.70f, 0.88f);
+        [Tooltip("Water colour over deep water.")]
+        public Color deepWaterColour = new Color(0.01f, 0.16f, 0.40f);
+        [Tooltip("Real water depth (m) where the colour has become the medium (aqua) colour.")]
+        public float midWaterDepth = 12f;
+        [Tooltip("Real water depth (m) where it is fully the deep colour.")]
+        public float deepWaterDepth = 70f;
+        [Tooltip("How clear the water is: metres of water you can see the seabed through from above. Higher = more see-through.")]
+        [Range(1f, 150f)] public float waterClarity = 35f;
+        [Tooltip("Brightness of the water colour seen from above.")]
+        [Range(0.2f, 3f)] public float waterColourStrength = 1f;
+        [Tooltip("Height of the swell, crest to trough (m). 0 = flat calm.")]
+        [Range(0f, 4f)] public float waveHeight = 0.8f;
+        [Tooltip("Length of the longest waves (m).")]
+        [Range(5f, 200f)] public float waveLength = 45f;
+        [Range(0f, 3f)] public float waveSpeed = 1f;
+        [Tooltip("White foam on very shallow water and on the wave crests.")]
+        [Range(0f, 1f)] public float surfaceFoam = 0.7f;
 
         [Header("Physics")]
         [Tooltip("Gives the fish schools, mantas, jellyfish and other creatures invisible Rigidbodies, so the submarine cannot pass through them.")]
@@ -75,10 +100,13 @@ namespace AbyssalGarden
         readonly List<UnityEngine.Object> owned = new List<UnityEngine.Object>();
         Material surfaceMat, backdropMat, raysMat, bakeMat;
         RenderTexture detailRT, waterRT;
-        Texture2D groundMap; Texture3D volume;
+        Texture2D groundMap, seabedMap; Texture3D volume;
+        const int SurfaceCells = 220;   // the sea surface wave mesh: cells x cells quads around the camera
         readonly Plane[] planes = new Plane[6];
         SubmarineLightBridge lightBridge; bool bridgeLooked;
         int lastWaterFrame = -1;
+        Vector3 viewOrigin;            // the Origin the ViewPos / ViewLook lists were made for
+        bool warnedRotation;
         float Det => (detail == Detail.High ? 1f : detail == Detail.Medium ? 0.85f : 0.7f) * drawDistance;
 
         // ---------------------------------------------------------------- lifecycle
@@ -86,16 +114,43 @@ namespace AbyssalGarden
         {
             if (sizeSettings == null) sizeSettings = Resources.Load<AbyssalWorldSettings>("AbyssalWorldSettings");
             worldScaleInUse = Layout.Scale;
+#if UNITY_EDITOR
+            // Ticking/unticking "Preview In Editor" builds or clears the world right away (after OnValidate returns).
+            if (!Application.isPlaying) UnityEditor.EditorApplication.delayCall += EditorPreviewSync;
+#endif
         }
+
+        /// <summary>The Abyssal World in the scene (null when none is loaded).</summary>
+        public static AbyssalWorld Active { get; private set; }
 
         void OnEnable()
         {
+            Active = this;
+            SyncOrigin();
             RenderPipelineManager.beginCameraRendering += OnBeginCamera;
             Camera.onPreCull += OnPreCullCamera;
+#if UNITY_EDITOR
+            if (!Application.isPlaying) UnityEditor.EditorApplication.delayCall += EditorPreviewSync;
+#endif
         }
+
+#if UNITY_EDITOR
+        /// <summary>Edit mode: builds the world when previewInEditor is on and it isn't built, clears it when turned off.</summary>
+        void EditorPreviewSync()
+        {
+            if (this == null || !isActiveAndEnabled || Application.isPlaying || Application.isBatchMode) return;
+            if (UnityEditor.EditorApplication.isPlayingOrWillChangePlaymode || Building) return;
+            if (!previewInEditor) { if (Ready) { Clear(); UnityEditor.SceneView.RepaintAll(); } return; }
+            if (Ready) return;
+            try { UnityEditor.EditorUtility.DisplayProgressBar("Abyssal Garden", "Building the world for the editor preview…", 0.5f); BuildNow(); }
+            finally { UnityEditor.EditorUtility.ClearProgressBar(); }
+            UnityEditor.SceneView.RepaintAll();
+        }
+#endif
 
         void OnDisable()
         {
+            if (Active == this) Active = null;
             RenderPipelineManager.beginCameraRendering -= OnBeginCamera;
             Camera.onPreCull -= OnPreCullCamera;
             Clear();
@@ -117,7 +172,7 @@ namespace AbyssalGarden
             for (int i = 0; i < ViewPos.Count; i++)
             {
                 GoToView(i);
-                if (diver != null) diver.lampOn = ViewPos[i].y < -150 * Layout.Scale;
+                if (diver != null) diver.lampOn = Layout.DesignY(ViewPos[i].y) < -150;
                 yield return new WaitForSeconds(1.5f);
                 ScreenCapture.CaptureScreenshot(System.IO.Path.Combine(dir, $"tour_{i:00}.png"));
                 yield return new WaitForSeconds(0.5f);
@@ -146,7 +201,7 @@ namespace AbyssalGarden
             foreach (var o in owned) if (o != null) { if (Application.isPlaying) Destroy(o); else DestroyImmediate(o); }
             owned.Clear();
             if (terrainRoot != null) { if (Application.isPlaying) Destroy(terrainRoot); else DestroyImmediate(terrainRoot); }
-            terrainRoot = null; detailRT = waterRT = null; groundMap = null; volume = null;
+            terrainRoot = null; detailRT = waterRT = null; groundMap = null; seabedMap = null; volume = null;
             VentLights.Clear(); ViewPos.Clear(); ViewLook.Clear(); ViewName.Clear();
         }
 
@@ -171,6 +226,7 @@ namespace AbyssalGarden
             Layout.RefreshScale();
             float S = Layout.Scale; worldScaleInUse = S;
             Shader.SetGlobalFloat("_AG_Scale", S);
+            SyncOrigin();
             solidShader = Find(solidShader, "Abyssal/Solid"); leafShader = Find(leafShader, "Abyssal/Leaf"); creatureShader = Find(creatureShader, "Abyssal/Creature");
             spriteShader = Find(spriteShader, "Abyssal/Sprite"); surfaceShader = Find(surfaceShader, "Abyssal/Surface"); backdropShader = Find(backdropShader, "Abyssal/Backdrop");
             raysShader = Find(raysShader, "Abyssal/Rays"); bakeShader = Find(bakeShader, "Hidden/Abyssal/Bake");
@@ -214,6 +270,7 @@ namespace AbyssalGarden
             if (!Application.isPlaying) terrainRoot.hideFlags = HideFlags.DontSave;
             terrainRoot.transform.SetParent(transform, false);
             terrainRoot.transform.localScale = Vector3.one * S;   // rock and its colliders at the world size
+            PlaceTerrainRoot();
             var terrainMat = Own(new Material(solidShader) { name = "AG Terrain" });
             terrainMat.SetFloat("_Mat", 0); terrainMat.SetFloat("_Cull", (float)CullMode.Back);
             int nv = 0, made = 0;
@@ -262,12 +319,14 @@ namespace AbyssalGarden
 
             // 5. skylight volume + ground map
             tm += $"shapes {tShapes:0.0}s, garden {tGarden - tShapes:0.0}s, "; Mark("deep+total populate"); Status = "Letting the light in…";
-            byte[] vol = null; Color32[] gm = null; const int GW = 1024, GH = 600;
-            foreach (var s in Wait(() => { vol = BuildVolume(F, W.KelpAbs); gm = BuildGroundMap(GW, GH); }, sync)) yield return s;
+            byte[] vol = null; Color32[] gm = null; Color[] sm = null; const int GW = 1024, GH = 600, SW = 320, SH = 188;
+            foreach (var s in Wait(() => { vol = BuildVolume(F, W.KelpAbs); gm = BuildGroundMap(GW, GH); sm = BuildSeabedMap(SW, SH); }, sync)) yield return s;
             volume = Own(new Texture3D(WorldContent.VX, WorldContent.VY, WorldContent.VZ, TextureFormat.RG16, false) { wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear, name = "AG Skylight" });
             volume.SetPixelData(vol, 0); volume.Apply(false, true);
             groundMap = Own(new Texture2D(GW, GH, TextureFormat.RGBA32, false, true) { wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear, name = "AG Ground" });
             groundMap.SetPixels32(gm); groundMap.Apply(false, true);
+            seabedMap = Own(new Texture2D(SW, SH, TextureFormat.RHalf, false, true) { wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear, name = "AG Seabed Depth" });
+            seabedMap.SetPixels(sm); seabedMap.Apply(false, true);
             F = null; chunks = null;
 
             // 6. meshes, materials and GPU layers
@@ -347,18 +406,21 @@ namespace AbyssalGarden
                 batches.Add(new GpuBatch(m, null, verts, d, fpi, "_AG_Data", kind));
             }
             Sprite(W.Bubbles, 8, 0, 6); Sprite(W.Glints, 8, 1, 6); Sprite(new List<float>(W.Snow), 4, 2, 6); Sprite(W.Smoke, 8, 3, 6); Sprite(W.Glows, 8, 4, 6);
-            if (abyssalAnglers) Sprite(W.Anglers, 8, 5, 6);   // their glowing lures Sprite(W.Jellies, 8, 6, 480);
+            if (abyssalAnglers) Sprite(W.Anglers, 8, 5, 6);   // their glowing lures
+            Sprite(W.Jellies, 8, 6, 480);                      // jellyfish tentacles (8 per jelly x 10 segments x 6 verts)
             surfaceMat = Own(new Material(surfaceShader)); backdropMat = Own(new Material(backdropShader)); raysMat = Own(new Material(raysShader));
 
             Shader.SetGlobalTexture("_AG_Vol", volume);
             Shader.SetGlobalVector("_AG_VolMin", WorldContent.VolMin);
             Shader.SetGlobalVector("_AG_VolInv", new Vector4(1f / (WorldContent.VX * WorldContent.VCell), 1f / (WorldContent.VY * WorldContent.VCell), 1f / (WorldContent.VZ * WorldContent.VCell), 0));
             Shader.SetGlobalTexture("_AG_GroundMap", groundMap);
+            Shader.SetGlobalTexture("_AG_SeabedMap", seabedMap);
             Shader.SetGlobalVector("_AG_MapST", new Vector4(Layout.OX, Layout.OZ, 1f / (Layout.CX * Layout.CN * Layout.VS), 1f / 400f));
 
             VentLights.AddRange(W.VentLights);
-            foreach (var v in W.ViewPos) ViewPos.Add(v * S);
-            foreach (var v in W.ViewLook) ViewLook.Add(v * S);
+            foreach (var v in W.ViewPos) ViewPos.Add(Layout.ToWorld(v));
+            foreach (var v in W.ViewLook) ViewLook.Add(Layout.ToWorld(v));
+            viewOrigin = Layout.Origin;
             ViewName.AddRange(W.ViewName);
             long inst = 0; foreach (var l in layers) inst += l.Count;
             Stats = $"{made} terrain chunks, {allP.Length / 1000}k terrain vertices, {W.LeavesBig.Count / 1000 + W.LeavesSmall.Count / 1000}k leaves, {inst / 1000}k instances, built in {Time.realtimeSinceStartup - t0:0.0} s";
@@ -407,6 +469,35 @@ namespace AbyssalGarden
         }
 
         /// <summary>Ground map over the whole world: r magenta cover, b purple zone, a sand.</summary>
+        /// <summary>
+        /// Seabed depth map for the sea surface: how deep the water is (design units, 0 = the rock reaches the surface)
+        /// under each point of the ground map's area. Found from the terrain formula itself, so it matches the seabed.
+        /// </summary>
+        static Color[] BuildSeabedMap(int w, int h)
+        {
+            var px = new Color[w * h];
+            float sx = Layout.CX * Layout.CN * Layout.VS, sz = 400;
+            const float maxDepth = 100f, step = 2f;   // deeper than this all looks the same (deep blue)
+            Parallel.For(0, h, j =>
+            {
+                for (int i = 0; i < w; i++)
+                {
+                    float x = Layout.OX + (i + 0.5f) / w * sx, z = Layout.OZ + (j + 0.5f) / h * sz;
+                    float depth = maxDepth;
+                    for (float y = 2f; y > -maxDepth; y -= step)
+                    {
+                        if (Density.Eval(x, y, z) <= 0f) continue;
+                        float lo = y, hi = y + step;                 // rock at lo, water at hi: find the top in between
+                        for (int k = 0; k < 5; k++) { float m = (lo + hi) * 0.5f; if (Density.Eval(x, m, z) > 0f) lo = m; else hi = m; }
+                        depth = Math.Max(0f, -hi);
+                        break;
+                    }
+                    px[i + w * j] = new Color(depth, 0f, 0f, 1f);
+                }
+            });
+            return px;
+        }
+
         static Color32[] BuildGroundMap(int w, int h)
         {
             var px = new Color32[w * h];
@@ -435,6 +526,7 @@ namespace AbyssalGarden
 
         void Update()
         {
+            SyncOrigin();
             if (!Ready || !Application.isPlaying) return;
             if (diver == null) return;
             KeyCode[] keys = { KeyCode.Alpha1, KeyCode.Alpha2, KeyCode.Alpha3, KeyCode.Alpha4, KeyCode.Alpha5, KeyCode.Alpha6, KeyCode.Alpha7, KeyCode.Alpha8, KeyCode.Alpha9, KeyCode.Alpha0, KeyCode.Minus };
@@ -451,13 +543,26 @@ namespace AbyssalGarden
         void OnBeginCamera(ScriptableRenderContext ctx, Camera cam) => DrawFor(cam);
         void OnPreCullCamera(Camera cam) { if (GraphicsSettings.currentRenderPipeline == null) DrawFor(cam); }
 
+        // The Sea Surface settings from the Inspector -> the surface shader (colours linear, lengths in world metres).
+        void SetSurfaceLook()
+        {
+            surfaceMat.SetColor("_AG_SurfShallow", shallowWaterColour.linear);
+            surfaceMat.SetColor("_AG_SurfMid", midWaterColour.linear);
+            surfaceMat.SetColor("_AG_SurfDeep", deepWaterColour.linear);
+            surfaceMat.SetVector("_AG_SurfDepths", new Vector4(Mathf.Max(0.1f, midWaterDepth), Mathf.Max(midWaterDepth + 0.1f, deepWaterDepth), waterClarity, waterColourStrength));
+            surfaceMat.SetVector("_AG_SurfWave", new Vector4(waveHeight, waveLength, waveSpeed, surfaceFoam));
+            surfaceMat.SetVector("_AG_SurfGrid", new Vector4(SurfaceCells, 900f, 0f, 0f));
+        }
+
         void DrawFor(Camera cam)
         {
             if (!Ready || cam == null) return;
             if (cam.cameraType == CameraType.Preview || cam.cameraType == CameraType.Reflection) return;
+            SyncOrigin();
             if (Time.frameCount != lastWaterFrame) { lastWaterFrame = Time.frameCount; UpdateWater(Now); }
             Shader.SetGlobalTexture("_AG_Detail", detailRT); Shader.SetGlobalTexture("_AG_Water", waterRT);
             Shader.SetGlobalTexture("_AG_Vol", volume); Shader.SetGlobalTexture("_AG_GroundMap", groundMap);
+            if (seabedMap != null) Shader.SetGlobalTexture("_AG_SeabedMap", seabedMap);
             bool lamp = diver != null && diver.cam == cam ? diver.lampOn : previewLamp;
             float power = diver != null ? diver.lampPower : 2.6f;
             float det = Det;
@@ -471,14 +576,69 @@ namespace AbyssalGarden
             foreach (var l in layers) l.Draw(cam, planes, det, layer);
             foreach (var b in batches) b.Draw(cam, layer);
             var big = new Bounds(cam.transform.position, Vector3.one * 4000);
-            bool underwater = cam.transform.position.y < 0;
+            bool underwater = Layout.DesignY(cam.transform.position.y) < 0;
             if (backdrop == BackdropMode.Always || (backdrop == BackdropMode.UnderwaterOnly && underwater))
                 Graphics.RenderPrimitives(new RenderParams(backdropMat) { worldBounds = big, camera = cam, layer = layer, shadowCastingMode = ShadowCastingMode.Off, receiveShadows = false }, MeshTopology.Triangles, 3, 1);
             if (drawWaterSurface)
-                Graphics.RenderPrimitives(new RenderParams(surfaceMat) { worldBounds = big, camera = cam, layer = layer, shadowCastingMode = ShadowCastingMode.Off, receiveShadows = false }, MeshTopology.Triangles, 6, 1);
+            {
+                SetSurfaceLook();
+                Graphics.RenderPrimitives(new RenderParams(surfaceMat) { worldBounds = big, camera = cam, layer = layer, shadowCastingMode = ShadowCastingMode.Off, receiveShadows = false }, MeshTopology.Triangles, SurfaceCells * SurfaceCells * 6, 1);
+            }
             if (drawLightShafts && underwater)
                 Graphics.RenderPrimitives(new RenderParams(raysMat) { worldBounds = big, camera = cam, layer = layer, shadowCastingMode = ShadowCastingMode.Off, receiveShadows = false }, MeshTopology.Triangles, 3, 1);
         }
+
+        // ---------------------------------------------------------------- moving the world
+        /// <summary>
+        /// The whole garden (rock, kelp, stones, creatures, lights, depth zones) follows this object's POSITION:
+        /// world = design * Scale + Origin. Rotating or scaling the object is not supported (use World Scale for the size).
+        /// </summary>
+        void SyncOrigin()
+        {
+            Vector3 o = transform.position;
+            Layout.Origin = o;
+            Shader.SetGlobalVector("_AG_Origin", new Vector4(o.x, o.y, o.z, 0));
+
+            if (o != viewOrigin && ViewPos.Count > 0)
+            {
+                Vector3 d = o - viewOrigin;
+                for (int i = 0; i < ViewPos.Count; i++) ViewPos[i] += d;
+                for (int i = 0; i < ViewLook.Count; i++) ViewLook[i] += d;
+            }
+            viewOrigin = o;
+            PlaceTerrainRoot();
+
+            if (!warnedRotation && (transform.rotation != Quaternion.identity || transform.lossyScale != Vector3.one))
+            {
+                warnedRotation = true;
+                Debug.LogWarning("[Abyssal Garden] The garden only follows the Abyssal World object's POSITION. Rotation and scale are ignored " +
+                                 "(the rock is kept upright; change the size with World Scale in AbyssalWorldSettings).", this);
+            }
+
+#if UNITY_EDITOR
+            // Remember the position in the settings asset, so the main scene's tools know it before this scene loads.
+            if (!Application.isPlaying && sizeSettings != null && sizeSettings.worldOrigin != o)
+            {
+                sizeSettings.worldOrigin = o;
+                UnityEditor.EditorUtility.SetDirty(sizeSettings);
+            }
+#endif
+        }
+
+        // The rock's GameObjects sit at the origin, upright, at World Scale, whatever the parent's rotation / scale.
+        void PlaceTerrainRoot()
+        {
+            if (terrainRoot == null) return;
+            var t = terrainRoot.transform;
+            // only when it changed: moving the rock moves all its Mesh Colliders, which is not free
+            if (t.position != transform.position || t.rotation != Quaternion.identity)
+                t.SetPositionAndRotation(transform.position, Quaternion.identity);
+            Vector3 ps = transform.lossyScale;
+            float S = Layout.Scale;
+            Vector3 local = new Vector3(S / NonZero(ps.x), S / NonZero(ps.y), S / NonZero(ps.z));
+            if (t.localScale != local) t.localScale = local;
+        }
+        static float NonZero(float v) => Mathf.Abs(v) < 1e-6f ? 1e-6f : v;
 
         // VR: one frustum wide enough for both eyes (plus 10%), never narrower than the camera's own.
         static void CullingPlanes(Camera cam, Plane[] planes)

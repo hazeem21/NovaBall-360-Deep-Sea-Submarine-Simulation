@@ -36,6 +36,8 @@ public class URPOcean : MonoBehaviour
     [Header("Follow")]
     [Tooltip("Leave empty to follow the Main Camera (and the Scene view camera while editing).")]
     public Transform followTarget;
+    [Tooltip("While the Abyssal Garden is in the scene, keep the sea level at the garden's height (its surface moves up and down with it).")]
+    public bool followAbyssalGarden = true;
 
     [Header("Waves  (direction X, direction Z, steepness 0-1, wavelength in metres)")]
     [Tooltip("Tip: click the ⋮ menu of this component and choose a 'Sea State' preset.")]
@@ -202,7 +204,9 @@ public class URPOcean : MonoBehaviour
         Vector3 p = transform.position;
         p.x = Mathf.Round(target.x / s) * s;
         p.z = Mathf.Round(target.z / s) * s;
-        transform.position = p;   // Y stays where you put it (0 = sea level)
+        // Y stays where you put it (0 = sea level), unless the Abyssal Garden is here: then its sea level is the garden's height.
+        if (followAbyssalGarden && AbyssalGarden.AbyssalWorld.Active != null) p.y = AbyssalGarden.Layout.Origin.y;
+        transform.position = p;
     }
 
     void PushToMaterial()

@@ -17,12 +17,42 @@ using UnityEngine;
 ///   HITTING / BUMPED   -> "collision" when the submarine hits rock or anything else, or a fish / the megalodon
 ///                         bumps into it (louder for harder hits)
 ///
+/// INTRO STAGES (switched by GameFlowManager through SetMode):
+///   Helicopter        -> ONLY "helicopter sound" + "air traffic talking" radio in the headset, nothing else
+///   HelicopterLanded  -> the rotor sound winds down (quieter and lower) and "landing talking" radio plays once
+///   OnCrane           -> "waves" outside + "inside crane" machinery while the submarine hangs on the claw
+///   (claw opens)      -> "release claw" plays once, then the normal ocean sounds above take over (Ocean)
+///
 /// All sounds are 2D (heard "inside the cockpit"), so they work the same in the NOVA ball.
 /// Attach to an empty GameObject "Ocean_Audio_Manager", drag the clips into the slots, press Play.
 /// The script creates its own AudioSources as child objects when the game starts.
 /// </summary>
 public class OceanAudioManager : MonoBehaviour
 {
+    public enum AudioMode { Ocean, Helicopter, HelicopterLanded, OnCrane }
+
+    [Header("Intro stage (GameFlowManager sets this automatically)")]
+    [Tooltip("Ocean = normal submarine sounds. Helicopter / HelicopterLanded / OnCrane are the intro stages.")]
+    public AudioMode mode = AudioMode.Ocean;
+
+    [Header("Intro clips (drag from Assets/Sounds)")]
+    public AudioClip helicopterSound;
+    public AudioClip airTrafficTalking;
+    public AudioClip landingTalking;
+    public AudioClip insideCrane;
+    public AudioClip releaseClaw;
+
+    [Header("Intro volumes")]
+    [Range(0f, 1f)] public float helicopterVolume = 0.9f;
+    [Range(0f, 1f)] public float airTrafficVolume = 0.35f;
+    [Range(0f, 1f)] public float landingTalkingVolume = 0.8f;
+    [Range(0f, 1f)] public float insideCraneVolume = 0.6f;
+    [Range(0f, 1f)] public float releaseClawVolume = 1f;
+    [Tooltip("Seconds for the rotor sound to wind down after landing.")]
+    public float rotorWindDownTime = 4f;
+    [Tooltip("Rotor sound pitch at the end of the wind-down (1 = normal).")]
+    [Range(0.3f, 1f)] public float rotorWindDownPitch = 0.55f;
+
     [Header("Depth")]
     [Tooltip("The shared depth scale (Assets/DeepOcean/Settings/OceanScaleSettings).")]
     public OceanScaleSettings scaleSettings;
@@ -114,7 +144,30 @@ public class OceanAudioManager : MonoBehaviour
 
     // Audio sources created at start
     AudioSource wavesSource, underwaterSource, sinkingSource, oneShotSource, creatureSource;
+    AudioSource helicopterSource, airTrafficSource, craneSource, landingTalkSource;
     AudioLowPassFilter underwaterFilter;
+
+    bool InHelicopter => mode == AudioMode.Helicopter || mode == AudioMode.HelicopterLanded;
+
+    /// <summary>Switch the intro stage (called by GameFlowManager).</summary>
+    public void SetMode(AudioMode newMode) => mode = newMode;
+
+    /// <summary>Plays the "landing talking" radio once (called by GameFlowManager on touchdown).</summary>
+    public void PlayLandingTalk()
+    {
+        if (landingTalking == null || landingTalkSource == null) return;
+        landingTalkSource.volume = landingTalkingVolume;
+        landingTalkSource.Play();
+    }
+
+    /// <summary>True while the landing radio talk is still playing.</summary>
+    public bool LandingTalkPlaying => landingTalkSource != null && landingTalkSource.isPlaying;
+
+    /// <summary>Plays the claw-release clunk once.</summary>
+    public void PlayClawRelease()
+    {
+        if (releaseClaw != null && oneShotSource != null) oneShotSource.PlayOneShot(releaseClaw, releaseClawVolume);
+    }
 
     float underwaterTarget, sinkingTarget, wavesTarget;
     float submergedTime;
@@ -137,16 +190,27 @@ public class OceanAudioManager : MonoBehaviour
 
         // Start in the correct state without playing the splash.
         float y = GetSourcePosition().y;
-        isSubmerged = scaleSettings != null && y < scaleSettings.surfaceY - submergeDepth;
+        isSubmerged = scaleSettings != null && y < SeaLevel() - submergeDepth;
         submergedTime = isSubmerged ? -999f : 0f;
         lastDepth = CurrentDepth(y);
 
-        wavesSource.volume = isSubmerged ? 0f : wavesVolume;
-        underwaterSource.volume = isSubmerged ? underwaterVolume : 0f;
+        helicopterSource = CreateSource("Audio_Helicopter", helicopterSound, loop: true);
+        airTrafficSource = CreateSource("Audio_AirTraffic", airTrafficTalking, loop: true);
+        craneSource      = CreateSource("Audio_InsideCrane", insideCrane, loop: true);
+        landingTalkSource = CreateSource("Audio_LandingTalking", landingTalking, loop: false);
+
+        wavesSource.volume = (isSubmerged || InHelicopter) ? 0f : wavesVolume;
+        underwaterSource.volume = (isSubmerged && !InHelicopter) ? underwaterVolume : 0f;
         sinkingSource.volume = 0f;
+        helicopterSource.volume = mode == AudioMode.Helicopter ? helicopterVolume : 0f;
+        airTrafficSource.volume = mode == AudioMode.Helicopter ? airTrafficVolume : 0f;
+        craneSource.volume      = mode == AudioMode.OnCrane ? insideCraneVolume : 0f;
         StartLoop(wavesSource);
         StartLoop(underwaterSource);
         StartLoop(sinkingSource);
+        StartLoop(helicopterSource);
+        StartLoop(airTrafficSource);
+        StartLoop(craneSource);
 
         ScheduleAll();
     }
@@ -220,9 +284,17 @@ public class OceanAudioManager : MonoBehaviour
         return transform.position;
     }
 
+    // The sea level: the URP ocean's height (it follows the Abyssal Garden when that is moved), else the scale setting.
+    float SeaLevel()
+    {
+        URPOcean ocean = URPOcean.Instance;
+        if (ocean != null && ocean.isActiveAndEnabled) return ocean.transform.position.y;
+        return scaleSettings != null ? scaleSettings.surfaceY : 0f;
+    }
+
     void UpdateSubmergedState(float y)
     {
-        float surfaceY = scaleSettings.surfaceY;
+        float surfaceY = SeaLevel();
 
         if (!isSubmerged && y < surfaceY - submergeDepth)
         {
@@ -241,19 +313,21 @@ public class OceanAudioManager : MonoBehaviour
 
     void UpdateLoops()
     {
-        // Targets
-        wavesTarget = isSubmerged ? 0f : wavesVolume;
-        bool ambienceReady = isSubmerged && Time.time - submergedTime >= underwaterDelay;
+        // Targets (in the helicopter you hear only the helicopter)
+        wavesTarget = (isSubmerged || InHelicopter) ? 0f : wavesVolume;
+        bool ambienceReady = isSubmerged && !InHelicopter && Time.time - submergedTime >= underwaterDelay;
         underwaterTarget = ambienceReady ? underwaterVolume : 0f;
 
         float sinkAmount = Mathf.InverseLerp(minSinkingSpeed, fullSinkingSpeed, descentSpeed);
-        sinkingTarget = isSubmerged ? sinkingVolume * sinkAmount : 0f;
+        sinkingTarget = (isSubmerged && !InHelicopter) ? sinkingVolume * sinkAmount : 0f;
 
         // Fade towards targets
         float step = Time.deltaTime / Mathf.Max(0.01f, fadeTime);
         wavesSource.volume      = Mathf.MoveTowards(wavesSource.volume, wavesTarget, step);
         underwaterSource.volume = Mathf.MoveTowards(underwaterSource.volume, underwaterTarget, step);
         sinkingSource.volume    = Mathf.MoveTowards(sinkingSource.volume, sinkingTarget, step);
+
+        UpdateIntroLoops(step);
 
         // Deeper = more muffled and slightly lower.
         float depth01 = scaleSettings.maxDepthMetres > 0f ? Mathf.Clamp01(depthMetres / scaleSettings.maxDepthMetres) : 0f;
@@ -262,9 +336,41 @@ public class OceanAudioManager : MonoBehaviour
         underwaterSource.pitch = Mathf.Lerp(1f, pitchAtBottom, curve);
     }
 
+    void UpdateIntroLoops(float step)
+    {
+        // Rotor sound: full while flying; after landing it winds down (quieter + lower pitch); gone otherwise.
+        if (mode == AudioMode.Helicopter)
+        {
+            helicopterSource.volume = Mathf.MoveTowards(helicopterSource.volume, helicopterVolume, step);
+            helicopterSource.pitch = Mathf.MoveTowards(helicopterSource.pitch, 1f, step);
+        }
+        else if (mode == AudioMode.HelicopterLanded)
+        {
+            float windDown = Time.deltaTime / Mathf.Max(0.01f, rotorWindDownTime);
+            helicopterSource.volume = Mathf.MoveTowards(helicopterSource.volume, 0f, helicopterVolume * windDown);
+            helicopterSource.pitch = Mathf.MoveTowards(helicopterSource.pitch, rotorWindDownPitch, (1f - rotorWindDownPitch) * windDown);
+        }
+        else
+        {
+            helicopterSource.volume = Mathf.MoveTowards(helicopterSource.volume, 0f, step);
+        }
+
+        float airTarget   = mode == AudioMode.Helicopter ? airTrafficVolume : 0f;
+        float craneTarget = mode == AudioMode.OnCrane ? insideCraneVolume : 0f;
+        airTrafficSource.volume = Mathf.MoveTowards(airTrafficSource.volume, airTarget, step);
+        craneSource.volume      = Mathf.MoveTowards(craneSource.volume, craneTarget, step);
+
+        // Landing radio: if it is cut short (you skip to the submarine), fade it out instead of stopping abruptly
+        if (mode != AudioMode.HelicopterLanded && landingTalkSource.isPlaying)
+        {
+            landingTalkSource.volume = Mathf.MoveTowards(landingTalkSource.volume, 0f, step);
+            if (landingTalkSource.volume <= 0f) landingTalkSource.Stop();
+        }
+    }
+
     void UpdateRandomSounds()
     {
-        if (!isSubmerged) return;
+        if (!isSubmerged || mode != AudioMode.Ocean) return;
         float now = Time.time;
 
         if (radar != null && now >= nextRadarTime)

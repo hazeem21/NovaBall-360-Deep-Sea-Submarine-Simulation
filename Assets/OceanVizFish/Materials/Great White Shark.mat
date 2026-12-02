@@ -75,6 +75,7 @@ Material:
     - _AnimationRandomOffset: 0
     - _AnimationSpeed: 2.7
     - _AnimationTest: 0
+    - _Fade: 1
     - _InvertSecondary1Animation: 1
     - _InvertSecondary2Animation: 1
     - _MeshZMax: 1.6047218

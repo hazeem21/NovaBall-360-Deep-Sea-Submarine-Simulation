@@ -44,7 +44,7 @@ namespace AbyssalGarden
         public static void Apply(Camera cam, float time, float det, bool lampOn, float lampPower, IList<Vector4> ventLights, float exposureScale = 1)
         {
             Vector3 cpWorld = cam.transform.position;
-            Vector3 cp = cpWorld / Layout.Scale; float y = cp.y;   // the water is shaded in design space
+            Vector3 cp = Layout.ToDesign(cpWorld); float y = cp.y;   // the water is shaded in design space
             Shader.SetGlobalFloat(ID_Scale, Layout.Scale);
             float deep = Deepness(y);
             Vector3 L = Layout.SunDir;

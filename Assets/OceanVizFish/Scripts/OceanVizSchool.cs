@@ -29,6 +29,12 @@ public class OceanVizSchool : MonoBehaviour
     [Tooltip("Height above the seabed for bottom dwellers (m). 0 = on the ground (crabs).")]
     public Vector2 heightAboveBottom = new Vector2(1f, 5f);
 
+    [Header("Ecosystem (OceanVizEcosystem, on OceanViz_Fish)")]
+    [Tooltip("How likely this species is picked when the ecosystem brings a new group in near the submarine, " +
+             "compared with the other species that live at that depth. -1 = Auto: small fish 1, 1 m+ 0.7, 3 m+ 0.35, " +
+             "8 m+ 0.15, the megalodon 0.12. 0 = never brought in.")]
+    public float spawnWeight = -1f;
+
     [Header("Roaming")]
     [Tooltip("How far away the next place to swim to may be (m).")]
     public Vector2 legLength = new Vector2(20f, 80f);
@@ -78,6 +84,32 @@ public class OceanVizSchool : MonoBehaviour
     public bool Scared => scaredOfSubmarine;
     /// <summary>Swim-speed multiplier (higher while fleeing).</summary>
     public float SpeedBoost => fleeing ? fleeSpeedMultiplier : 1f;
+    /// <summary>Set by OceanVizEcosystem while the school is off screen or far away: its fish do cheaper checks.</summary>
+    public bool LowDetail { get; set; }
+
+    /// <summary>
+    /// OceanVizEcosystem re-used this school somewhere new (it has already moved the fish there): forget the old
+    /// trip and start fresh, optionally with a first place to swim to.
+    /// </summary>
+    public void Recycle(Vector3? firstGoal)
+    {
+        EndOverride();
+        route.Clear();
+        routeIndex = 0;
+        failures = 0;
+        fleeing = false;
+        nextFleePlan = 0f;
+        Centre = transform.position;
+        Heading = transform.forward;
+        if (firstGoal.HasValue)
+        {
+            goal = firstGoal.Value;
+            HasGoal = true;
+            float sp = members.Count > 0 && members[0] != null ? Mathf.Max(0.1f, members[0].speed) : 1f;
+            legEnd = Time.time + Mathf.Min(legTimeout, Vector3.Distance(Centre, goal) / sp * 2f + 10f);
+        }
+        else HasGoal = false;
+    }
 
     readonly List<OceanVizFish> members = new List<OceanVizFish>();
     readonly List<Vector3> route = new List<Vector3>();
@@ -286,12 +318,29 @@ public class OceanVizSchool : MonoBehaviour
         HasGoal = true;
     }
 
-    // Tries ONE new place per physics step (cheap), until it finds one in open water at the right depth.
+    // Tries a few new places per physics step, until it finds one in open water at the right depth.
     void TryPickGoal()
     {
-        float shorter = failures > 20 ? 0.4f : 1f;   // boxed in: try closer places
-        float angle = Random.value * Mathf.PI * 2f;
-        float distance = Random.Range(legLength.x, legLength.y) * shorter;
+        for (int attempt = 0; attempt < 4; attempt++)
+        {
+            int before = failures;
+            TryOneGoal();
+            if (failures <= before) return;   // found one (or gave up and swam to the open side)
+        }
+    }
+
+    void TryOneGoal()
+    {
+        // Boxed in (the Blue Hole shaft, a reef): try closer and closer places instead of standing still.
+        float shorter = failures > 30 ? 0.2f : failures > 15 ? 0.4f : failures > 6 ? 0.7f : 1f;
+        // Mostly carry on roughly the way the school is already swimming (no back-and-forth), sometimes anywhere.
+        float angle;
+        Vector3 flat = new Vector3(Heading.x, 0f, Heading.z);
+        if (flat.sqrMagnitude > 0.01f && Random.value < 0.75f)
+            angle = Mathf.Atan2(flat.z, flat.x) + Random.Range(-70f, 70f) * Mathf.Deg2Rad;
+        else
+            angle = Random.value * Mathf.PI * 2f;
+        float distance = Mathf.Max(5f, Random.Range(legLength.x, legLength.y) * shorter);
         Vector3 p = Centre + new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle)) * distance;
 
         if (nearBottom)
@@ -347,10 +396,23 @@ public class OceanVizSchool : MonoBehaviour
     void Failed()
     {
         route.Clear();
-        // After many misses (a reef fish on its rock, say), just stay around here for a while.
         if (++failures < 60) return;
+        // After many misses (a reef fish on its rock, the narrow Blue Hole): a short swim to whichever side is open,
+        // never "stay here" (that made animals circle on the spot).
         failures = 0;
-        goal = Centre;
+        Vector3 fwd = new Vector3(Heading.x, 0f, Heading.z);
+        if (fwd.sqrMagnitude < 0.01f) fwd = transform.forward;
+        fwd.y = 0f; fwd = fwd.sqrMagnitude > 0.01f ? fwd.normalized : Vector3.forward;
+        Vector3[] tryDirs = { fwd, Quaternion.Euler(0f, 60f, 0f) * fwd, Quaternion.Euler(0f, -60f, 0f) * fwd,
+                              Quaternion.Euler(0f, 120f, 0f) * fwd, Quaternion.Euler(0f, -120f, 0f) * fwd, -fwd };
+        Vector3 to = Centre - fwd * 6f;
+        foreach (Vector3 d in tryDirs)
+        {
+            Vector3 c = Centre + d * 10f;
+            c.y = Mathf.Clamp(c.y, bottomY + margin, topY - margin);
+            if (OceanVizWorld.IsOpenWater(c, margin) && OceanVizWorld.ClearPath(Centre, c)) { to = c; break; }
+        }
+        goal = to;
         HasGoal = true;
         legEnd = Time.time + 8f;
     }
@@ -374,12 +436,13 @@ public class OceanVizSchool : MonoBehaviour
 /// </summary>
 public static class OceanVizWorld
 {
-    public const float SurfaceY = 0f;
+    // The sea level: the Abyssal Garden's height (the URP ocean follows it too). 0 when the garden hasn't been moved.
+    public static float SurfaceY => AbyssalGarden.Layout.Origin.y;
 
     // The rock formula is in the Abyssal world's design space; the world is AbyssalGarden.Layout.Scale times bigger.
     static float S => AbyssalGarden.Layout.Scale;
 
-    public static bool IsRock(Vector3 p) => AbyssalGarden.Density.Eval(p.x / S, p.y / S, p.z / S) > 0f;
+    public static bool IsRock(Vector3 p) { Vector3 d = AbyssalGarden.Layout.ToDesign(p); return AbyssalGarden.Density.Eval(d.x, d.y, d.z) > 0f; }
 
     static readonly Vector3[] Around =
     {
@@ -413,11 +476,11 @@ public static class OceanVizWorld
         float step = 0.5f * S;
         for (float y = fromY; y > toY; y -= step)
         {
-            if (AbyssalGarden.Density.Eval(x / S, y / S, z / S) <= 0f) continue;
+            if (!IsRock(new Vector3(x, y, z))) continue;
             float top = y;
             for (float up = y + 0.5f; up < y + step; up += 0.5f)
             {
-                if (AbyssalGarden.Density.Eval(x / S, up / S, z / S) <= 0f) break;
+                if (!IsRock(new Vector3(x, up, z))) break;
                 top = up;
             }
             floorY = top + 0.5f;
@@ -437,7 +500,7 @@ public static class OceanVizWorld
         AbyssalGarden.DepthZone[] zones = AbyssalGarden.DepthZones.All;
         foreach (AbyssalGarden.DepthZone z in zones)
             if (realDepth <= z.realBottom)
-                return S * Mathf.Lerp(z.top, z.bottom, Mathf.InverseLerp(z.realTop, z.realBottom, realDepth));
-        return S * zones[zones.Length - 1].bottom;
+                return AbyssalGarden.Layout.WorldY(Mathf.Lerp(z.top, z.bottom, Mathf.InverseLerp(z.realTop, z.realBottom, realDepth)));
+        return AbyssalGarden.Layout.WorldY(zones[zones.Length - 1].bottom);
     }
 }

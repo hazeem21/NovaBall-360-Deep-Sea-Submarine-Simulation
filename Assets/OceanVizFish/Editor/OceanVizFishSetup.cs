@@ -222,6 +222,12 @@ public static class OceanVizFishSetup
                 float longest = Mathf.Max(raw.size.x, raw.size.y, raw.size.z);
                 if (longest > 0.0001f) body.transform.localScale *= targetLength / longest;
             }
+            // Models exported from Maya/Blender can carry their scene camera (e.g. the Angler Fish's "persp1") or lights.
+            // A camera inside a fish takes over the screen when the fish spawns, so remove them.
+            foreach (var c in body.GetComponentsInChildren<Camera>(true)) Object.DestroyImmediate(c.gameObject);
+            foreach (var l in body.GetComponentsInChildren<Light>(true)) Object.DestroyImmediate(l.gameObject);
+            foreach (var a in body.GetComponentsInChildren<AudioListener>(true)) Object.DestroyImmediate(a);
+
             foreach (Renderer r in body.GetComponentsInChildren<Renderer>(true))
             {
                 r.sharedMaterials = Enumerable.Repeat(mat, Mathf.Max(1, r.sharedMaterials.Length)).ToArray();
@@ -356,6 +362,7 @@ public static class OceanVizFishSetup
         int total = 0;
         foreach (var kv in Lives)
         {
+            if (ModelPath(SpeciesFolder + "/" + kv.Key) == null) continue;   // no model yet (the deep-sea slots)
             Population(kv.Key, kv.Value.groups, kv.Value.size, amount, out int g, out int n);
             total += g * n;
         }
@@ -416,6 +423,17 @@ public static class OceanVizFishSetup
         { "Myctophids",                new Life(  200,   1500, false,      3,    30) },   // lanternfish: the twilight zone
         { "Megalodon",                 new Life( 1000,  11000, false,      2,     1) },
         { "Angler Fish",               new Life( 1000,   4500, false,     12,     1) },   // your own species: lone hunters of the midnight zone   // The Meg: two of them, deep, below the thermocline
+
+        // Deep-sea species ready for your own models: put a model (.glb / .fbx, textures optional) in
+        // Assets/OceanVizFish/Species/<name>/ and run Add All Fish To Open Scene. Depths are their real ranges.
+        { "Hatchetfish",               new Life(  200,   1500, false,      3,    20) },   // Argyropelecus: twilight zone, in loose schools
+        { "Gulper Eel",                new Life(  500,   3000, false,      4,     1) },   // Eurypharynx: lone, mostly midnight zone
+        { "Vampire Squid",             new Life(  600,   1200, false,      3,     1) },   // Vampyroteuthis: the oxygen-minimum layer
+        { "Dumbo Octopus",             new Life( 1000,   7000, true,       4,     1) },   // Grimpoteuthis: hovers just above the abyssal floor
+        { "Tripod Fish",               new Life( 1000,   6000, true,       5,     1) },   // Bathypterois: stands on its fins on the seabed
+        { "Sea Cucumber",              new Life( 4000,  10000, true,       5,     1) },   // abyssal and hadal floor (e.g. Enypniastes, Scotoplanes)
+        { "Hadal Snailfish",           new Life( 6000,   8200, true,       4,     6) },   // Pseudoliparis swirei: the deepest fish known (about 8,200 m)
+        { "Amphipod",                  new Life( 6000,  10900, true,       4,    25) },   // Hirondellea gigas: swarms at the bottom of the trench
     };
 
     static Life LifeOf(Preset p)
@@ -429,9 +447,14 @@ public static class OceanVizFishSetup
     {
         float amount = LoadAmount();
         GameObject old = GameObject.Find(SceneRootName);
+        // Keep your OceanVizEcosystem settings (observation radius, limits...) when the fish are rebuilt.
+        var oldEco = old != null ? old.GetComponent<OceanVizEcosystem>() : null;
+        string ecoSettings = oldEco != null ? EditorJsonUtility.ToJson(oldEco) : null;
         if (old != null) Undo.DestroyObjectImmediate(old);
         var root = new GameObject(SceneRootName);
         Undo.RegisterCreatedObjectUndo(root, "Add OceanViz Fish");
+        var eco = root.AddComponent<OceanVizEcosystem>();   // keeps life around the submarine (pooling, depth, view)
+        if (ecoSettings != null) EditorJsonUtility.FromJsonOverwrite(ecoSettings, eco);
 
         var rng = new System.Random(LayoutSeed);
         int placed = 0;
@@ -504,7 +527,8 @@ public static class OceanVizFishSetup
             {
                 // the seabed is in the kelp garden (the Blue Hole is a shaft with its floor 420 m down)
                 float S = AbyssalGarden.Layout.Scale;   // the Abyssal world's World Scale
-                float x = R(rng, -90f, 90f) * S, z = R(rng, -110f, 140f) * S;
+                Vector3 o = AbyssalGarden.Layout.Origin;   // where the garden has been moved to
+                float x = R(rng, -90f, 90f) * S + o.x, z = R(rng, -110f, 140f) * S + o.z;
                 if (!OceanVizWorld.FloorBelow(x, z, top, bottom, out float floor)) continue;
                 float height = crawler ? size.y * 0.5f + 0.3f : R(rng, 0.5f + half, 3f + half * 2f);
                 p = new Vector3(x, Mathf.Min(floor + height, top), z);
@@ -514,7 +538,8 @@ public static class OceanVizFishSetup
             {
                 // the whole scene: kelp garden, the passage east and the Blue Hole
                 float S = AbyssalGarden.Layout.Scale;
-                p = new Vector3(R(rng, -170f, 470f) * S, R(rng, bottom, top), R(rng, -170f, 190f) * S);
+                Vector3 o = AbyssalGarden.Layout.Origin;
+                p = new Vector3(R(rng, -170f, 470f) * S + o.x, R(rng, bottom, top), R(rng, -170f, 190f) * S + o.z);
                 if (OceanVizWorld.IsOpenWater(p, margin)) return true;
             }
         }
@@ -620,6 +645,14 @@ public static class OceanVizFishSetup
     static readonly Dictionary<string, float> ExtraLength = new Dictionary<string, float>
     {
         { "Angler Fish", 0.8f },
+        { "Hatchetfish", 0.08f },
+        { "Gulper Eel", 0.8f },
+        { "Vampire Squid", 0.3f },
+        { "Dumbo Octopus", 0.3f },
+        { "Tripod Fish", 0.35f },
+        { "Sea Cucumber", 0.25f },
+        { "Hadal Snailfish", 0.25f },
+        { "Amphipod", 0.05f },
     };
 
     // How much to turn the model (degrees around Y) so its HEAD points forward (+Z).
@@ -642,6 +675,27 @@ public static class OceanVizFishSetup
             bone_animated = true, seabed_bound = false,
             tags = new[] { "lone", "predator", "deep" }, habitats = new string[0],
         };
+
+        // The deep-sea species in the list above (only added when you give them a model folder).
+        // name, swim speed (m/s), animation speed, crawls on the seabed
+        var deep = new (string name, float speed, float anim, bool crawler)[]
+        {
+            ("Hatchetfish", 0.5f, 4f, false), ("Gulper Eel", 0.3f, 1.2f, false), ("Vampire Squid", 0.35f, 1.5f, false),
+            ("Dumbo Octopus", 0.25f, 1.2f, false), ("Tripod Fish", 0.15f, 1f, false), ("Sea Cucumber", 0.05f, 0.5f, true),
+            ("Hadal Snailfish", 0.3f, 2f, false), ("Amphipod", 0.3f, 6f, false),
+        };
+        foreach (var d in deep)
+            yield return new Preset
+            {
+                name = d.name,
+                move_speed = d.speed, animation_speed = d.anim, sine_wavelength = 1f,
+                positive_y_clip = 1f, negative_y_clip = 1f,
+                // a rigged model plays its own animation; a plain mesh just glides (no shader wave)
+                sine_deformation_amplitude = new V3(), secondary_2_animation_amplitude = new V3(), side_to_side_amplitude = new V3(),
+                yaw_amplitude = new V3(), rolling_spine_amplitude = new V3(),
+                bone_animated = true, seabed_bound = d.crawler,
+                tags = new[] { "deep" }, habitats = new string[0],
+            };
     }
 
     /// <summary>The species' 3D model: model.glb, otherwise the first .glb / .gltf / .fbx in its folder. Null if none.</summary>
