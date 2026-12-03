@@ -359,7 +359,7 @@ public class OceanVizEcosystem : MonoBehaviour
             if (d < minD || d > observationRadius) continue;
             // Don't pop into view close up: inside the view only far out, where the murk hides the arrival.
             if (!first && haveFrustum && InView(p, margin) && d < observationRadius * inViewSpawnFraction) continue;
-            if (!crawler && !OceanVizWorld.IsOpenWater(p, Mathf.Min(margin, half + 2f))) continue;
+            if (!crawler && !OceanVizWorld.IsOpenWater(p, Mathf.Min(margin, half + 2f, 25f))) continue;
 
             Place(g, p, formationCentre, sub, cam);
             return true;
@@ -442,7 +442,7 @@ public class OceanVizEcosystem : MonoBehaviour
         float margin = half + Mathf.Min(spread, 6f) + 1f;
 
         bool inBand = centre.y <= s.TopY && centre.y >= s.BottomY;
-        if (inBand && OceanVizWorld.IsOpenWater(centre, Mathf.Min(margin, half + 2f))) return;
+        if (inBand && OceanVizWorld.IsOpenWater(centre, Mathf.Min(margin, half + 2f, 25f))) return;
 
         Vector3 around = OceanVizSchool.TryGetSubmarine(out Vector3 sub, out _) ? sub : centre;
         float top = s.TopY - margin, bottom = s.BottomY + margin;
@@ -454,7 +454,7 @@ public class OceanVizEcosystem : MonoBehaviour
             Vector2 off = Random.insideUnitCircle * Mathf.Max(20f, r);
             float y = Mathf.Lerp(top, Mathf.Max(bottom, top - 300f * WorldScale()), Random.value);   // the top of its band first
             Vector3 p = new Vector3(around.x + off.x, y, around.z + off.y);
-            if (!OceanVizWorld.IsOpenWater(p, Mathf.Min(margin, half + 2f))) continue;
+            if (!OceanVizWorld.IsOpenWater(p, Mathf.Min(margin, half + 2f, 25f))) continue;
 
             Camera cam = viewCamera != null ? viewCamera : Camera.main;
             Place(g, p, centre, around, cam);

@@ -36,14 +36,21 @@ public class OceanVizSchool : MonoBehaviour
     public float spawnWeight = -1f;
 
     [Header("Roaming")]
-    [Tooltip("How far away the next place to swim to may be (m).")]
+    [Tooltip("How far away the next place to swim to may be (m), in the ORIGINAL world size. It grows with the World " +
+             "Scale and with the animal's own size, so big animals (and the megalodon) travel far, not round in circles.")]
     public Vector2 legLength = new Vector2(20f, 80f);
+    [Tooltip("Extra multiplier on how far it roams (1 = normal, 2 = twice as far each time).")]
+    public float roamMultiplier = 1f;
     [Tooltip("Pick a new place if this one isn't reached in time (seconds).")]
     public float legTimeout = 90f;
 
     [Header("Schooling")]
-    [Tooltip("Preferred distance between the fish (m).")]
+    [Tooltip("Preferred distance between the fish (m). Never closer than Min Body Lengths Apart (below), so animals " +
+             "you made bigger in the scene don't end up squeezed together.")]
     public float spacing = 1f;
+    [Tooltip("Smallest gap between school mates, in body lengths. Big animals (2 m or longer: dolphins, orcas) keep " +
+             "this much room; small fish keep a little less (tight bait balls look right).")]
+    public float minBodyLengthsApart = 1.5f;
 
     [Header("Navigation")]
     [Tooltip("When rock blocks the way, find a route around it with the NavMesh.")]
@@ -75,7 +82,11 @@ public class OceanVizSchool : MonoBehaviour
     public Vector3 Heading { get; private set; }
     public float TopY => topY;
     public float BottomY => bottomY;
-    public float Spacing => Mathf.Max(0.1f, spacing);
+    public float Spacing => Mathf.Max(0.1f, spacing, biggestBody * (biggestBody >= 2f ? minBodyLengthsApart : minBodyLengthsApart * 0.6f));
+    float biggestBody;   // the longest school mate (m), at its size in the scene
+    // How much open water a place must have around it: the animal's width, not its whole length, and never more
+    // than 25 m (a giant like a 400 m megalodon would otherwise find no water big enough and circle on the spot).
+    float Clearance => Mathf.Min(margin, Mathf.Min(25f, 3f + biggestBody * 0.15f));
     public int Count => members.Count;
     public IReadOnlyList<OceanVizFish> Members => members;
     /// <summary>True while running away from the submarine.</summary>
@@ -161,6 +172,7 @@ public class OceanVizSchool : MonoBehaviour
     {
         if (!members.Contains(fish)) members.Add(fish);
         margin = Mathf.Max(margin, fish.BodyLength * 0.5f + 1f);
+        biggestBody = Mathf.Max(biggestBody, fish.BodyLength);
     }
 
     public void Leave(OceanVizFish fish) => members.Remove(fish);
@@ -298,7 +310,7 @@ public class OceanVizSchool : MonoBehaviour
                 p.y = Mathf.Min(floor + Mathf.Max(heightAboveBottom.x, 0f) + 0.3f, topY);
             }
             else p.y = Mathf.Clamp(p.y, bottomY + margin, topY - margin);
-            if (!onGround && !OceanVizWorld.IsOpenWater(p, margin)) continue;
+            if (!onGround && !OceanVizWorld.IsOpenWater(p, Clearance)) continue;
 
             route.Clear();
             routeIndex = 0;
@@ -340,7 +352,10 @@ public class OceanVizSchool : MonoBehaviour
             angle = Mathf.Atan2(flat.z, flat.x) + Random.Range(-70f, 70f) * Mathf.Deg2Rad;
         else
             angle = Random.value * Mathf.PI * 2f;
-        float distance = Mathf.Max(5f, Random.Range(legLength.x, legLength.y) * shorter);
+        // Roam far: the legs grow with the World Scale (the ocean is that many times bigger) and with the animal's size.
+        float world = Mathf.Max(1f, AbyssalGarden.Layout.Scale * 0.5f);
+        float distance = Mathf.Max(5f, Mathf.Max(Random.Range(legLength.x, legLength.y) * world, biggestBody * Random.Range(6f, 15f))
+                                        * Mathf.Max(0.1f, roamMultiplier) * shorter);
         Vector3 p = Centre + new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle)) * distance;
 
         if (nearBottom)
@@ -358,7 +373,7 @@ public class OceanVizSchool : MonoBehaviour
 
         bool onGround = nearBottom && heightAboveBottom.y <= 0.01f;   // crabs: check the way a little above the bumpy ground
         Vector3 lift = onGround ? Vector3.up * 1.5f : Vector3.zero;
-        if (!onGround && !OceanVizWorld.IsOpenWater(p, margin)) { Failed(); return; }
+        if (!onGround && !OceanVizWorld.IsOpenWater(p, Clearance)) { Failed(); return; }
 
         route.Clear();
         routeIndex = 0;
@@ -386,7 +401,7 @@ public class OceanVizSchool : MonoBehaviour
             Vector3 c = route[i];
             if (onGround) continue;
             // Lift the corner until it is open water (max 10 m), and keep it inside this species' depths.
-            for (int up = 0; up < 10 && !OceanVizWorld.IsOpenWater(c, margin); up++) c.y += 1f;
+            for (int up = 0; up < 10 && !OceanVizWorld.IsOpenWater(c, Clearance); up++) c.y += 1f;
             c.y = Mathf.Clamp(c.y, bottomY, topY);
             route[i] = c;
         }
@@ -410,7 +425,7 @@ public class OceanVizSchool : MonoBehaviour
         {
             Vector3 c = Centre + d * 10f;
             c.y = Mathf.Clamp(c.y, bottomY + margin, topY - margin);
-            if (OceanVizWorld.IsOpenWater(c, margin) && OceanVizWorld.ClearPath(Centre, c)) { to = c; break; }
+            if (OceanVizWorld.IsOpenWater(c, Clearance) && OceanVizWorld.ClearPath(Centre, c)) { to = c; break; }
         }
         goal = to;
         HasGoal = true;

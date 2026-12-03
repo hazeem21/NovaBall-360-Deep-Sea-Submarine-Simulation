@@ -487,7 +487,7 @@ public static class OceanVizFishSetup
             float prefabScale = s.prefab.transform.localScale.x;
             Vector3 bodySize = s.size * prefabScale * baseScale;
             float half = Mathf.Max(bodySize.x, bodySize.y, bodySize.z) * 0.5f;
-            float spacing = Mathf.Clamp(half * 2.5f, 0.3f, 6f);                                   // about a body length apart
+            float spacing = Mathf.Clamp(half * 2.5f, 0.3f, 40f);                                  // about a body length apart
             float spread = size > 1 ? Mathf.Clamp(spacing * Mathf.Sqrt(size) * 1.2f, 1.5f, 15f) : 0f;
             float top = Mathf.Min(OceanVizWorld.WorldY(life.minDepth), OceanVizWorld.SurfaceY - 2f - half);
             float bottom = Mathf.Min(top - 1f, OceanVizWorld.WorldY(life.maxDepth));

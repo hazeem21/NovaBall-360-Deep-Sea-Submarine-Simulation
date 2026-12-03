@@ -13,7 +13,8 @@ using UnityEngine;
 ///          Each echo only appears when it has had time to COME BACK (2 x distance / speed), so near things
 ///          appear first and far things later. Echoes then fade over a few seconds.
 ///   - Terrain / rocks: real raycasts at a few downward angles (needs colliders; the seabed has them).
-///   - Creatures: everything under "Sea Creatures (by depth zone)" (they have no colliders).
+///   - Creatures: everything under "Contact Roots" (OceanViz_Fish = all the OceanViz animals). Each creature echoes
+///     with its own SHAPE seen from above (its outline bright, its body dimmer), so a shark looks like a shark.
 /// Screen is heading-up: 0 = straight ahead, 90 = right, 180 = behind, 270 = left.
 ///
 /// Put it on the submarine root (Orientation Cube). It builds the screen itself at Start.
@@ -53,8 +54,14 @@ public class SonarDisplay : MonoBehaviour
     public float minNoisySpeed = 0.15f;
 
     [Header("Contacts")]
-    [Tooltip("Parent object(s) whose children are creatures.")]
-    public string[] contactRoots = { "Sea Creatures (by depth zone)" };
+    [Tooltip("Parent object(s) whose children are creatures. OceanViz_Fish = every OceanViz animal (school > fish).")]
+    public string[] contactRoots = { "OceanViz_Fish", "Sea Creatures (by depth zone)" };
+    [Tooltip("Show each creature's shape (seen from above) instead of a blob. Its outline is bright, the inside dimmer.")]
+    public bool creatureShapes = true;
+    [Tooltip("Brightness of the inside of a creature's shape (the outline is always full brightness).")]
+    [Range(0f, 1f)] public float shapeFill = 0.35f;
+    [Tooltip("Most points sampled from each creature's model (more = sharper shape, slower ping).")]
+    public int shapePoints = 300;
 
     const int BearingBins = 360;
     const int RangeBins = 128;
@@ -74,6 +81,11 @@ public class SonarDisplay : MonoBehaviour
     readonly List<Vector3> contactLastPos = new List<Vector3>();
     readonly List<float> contactSpeed = new List<float>();
     readonly List<PendingEcho> pending = new List<PendingEcho>();
+    // Each creature's shape: points on its model, in the local space of the renderer that carries them.
+    struct ShapePart { public Transform t; public Vector3[] pts; }
+    readonly List<ShapePart[]> contactShape = new List<ShapePart[]>();
+    static readonly Dictionary<Mesh, Vector3[]> meshPoints = new Dictionary<Mesh, Vector3[]>();
+    readonly Dictionary<int, float> shapeCells = new Dictionary<int, float>();   // cell -> slant distance (this fish)
     float pingStartTime = -1f;
 
     // Pings come from SubmarineLightAndSonar (Nova Controller Test) or SubmarineSonar (The Meg).
@@ -136,14 +148,27 @@ public class SonarDisplay : MonoBehaviour
                 foreach (Transform c in zone)
                 {
                     if (c.name.StartsWith("Spawn")) continue;
-                    var rends = c.GetComponentsInChildren<Renderer>();
+                    // (true): the ecosystem keeps most animals switched off in its pool at the start; they still count.
+                    var rends = c.GetComponentsInChildren<Renderer>(true);
                     if (rends.Length == 0) continue;
-                    Bounds b = rends[0].bounds;
-                    foreach (var rr in rends) b.Encapsulate(rr.bounds);
+                    float size;
+                    var box = c.GetComponent<BoxCollider>();
+                    if (box != null)
+                    {
+                        Vector3 s = Vector3.Scale(box.size, c.lossyScale) * 0.5f;
+                        size = Mathf.Max(s.x, s.z);
+                    }
+                    else
+                    {
+                        Bounds b = rends[0].bounds;
+                        foreach (var rr in rends) b.Encapsulate(rr.bounds);
+                        size = Mathf.Max(b.extents.x, b.extents.z);
+                    }
                     contacts.Add(c);
-                    contactSize.Add(Mathf.Max(b.extents.x, b.extents.z));
+                    contactSize.Add(size);
                     contactLastPos.Add(c.position);
                     contactSpeed.Add(0f);
+                    contactShape.Add(creatureShapes ? ShapeOf(rends) : null);
                 }
         }
     }
@@ -184,6 +209,7 @@ public class SonarDisplay : MonoBehaviour
                 RaycastHit hit;
                 if (!Physics.Raycast(origin + dir * 3f, dir, out hit, maxDist, detectLayers, QueryTriggerInteraction.Ignore)) continue;
                 if (hit.transform.IsChildOf(transform)) continue;
+                if (hit.collider.GetComponentInParent<OceanVizFish>() != null) continue;   // animals: drawn with their shape below
                 float slant = hit.distance + 3f;
                 float h = Vector3.ProjectOnPlane(hit.point - origin, up).magnitude;
                 Queue(slant, b, h, 0, 0.7f);
@@ -200,11 +226,95 @@ public class SonarDisplay : MonoBehaviour
             float h = v.magnitude;
             if (h > r || h < 1f) continue;
             float slant = Vector3.Distance(c.position, origin);
+            if (contactShape[i] != null && contactShape[i].Length > 0) { EchoShape(contactShape[i], origin, fwd, r); continue; }
             int bearing = Mathf.RoundToInt(BearingOf(v, fwd)) % BearingBins;
             int halfW = Mathf.Max(1, Mathf.RoundToInt(Mathf.Rad2Deg * Mathf.Atan2(contactSize[i], h)));
             int spread = Mathf.Clamp(Mathf.RoundToInt(contactSize[i] / range * RangeBins), 1, 6);
             for (int k = -halfW; k <= halfW; k++)
                 Queue(slant, (bearing + k + BearingBins) % BearingBins, h, spread, 1f);
+        }
+    }
+
+    /// <summary>Points on the creature's model (a few hundred), to draw its shape on the screen.</summary>
+    ShapePart[] ShapeOf(Renderer[] rends)
+    {
+        var parts = new List<ShapePart>();
+        foreach (Renderer rend in rends)
+        {
+            Mesh mesh = rend is SkinnedMeshRenderer smr ? smr.sharedMesh
+                      : rend.GetComponent<MeshFilter>() is MeshFilter mf ? mf.sharedMesh : null;
+            if (mesh == null) continue;
+            if (!meshPoints.TryGetValue(mesh, out Vector3[] pts))
+            {
+                pts = null;
+                // Player builds can only read meshes imported with Read/Write; in the editor every mesh is readable.
+                if (mesh.isReadable || Application.isEditor)
+                {
+                    try
+                    {
+                        Vector3[] all = mesh.vertices;
+                        int step = Mathf.Max(1, all.Length / Mathf.Max(20, shapePoints));
+                        pts = new Vector3[(all.Length + step - 1) / step];
+                        for (int k = 0, j = 0; k < all.Length; k += step, j++) pts[j] = all[k];
+                    }
+                    catch (System.Exception) { pts = null; }
+                }
+                meshPoints[mesh] = pts;
+            }
+            if (pts != null) parts.Add(new ShapePart { t = rend.transform, pts = pts });
+        }
+        return parts.ToArray();
+    }
+
+    /// <summary>The creature's echo: every screen cell its body covers, the outline bright and the inside dimmer.</summary>
+    void EchoShape(ShapePart[] parts, Vector3 origin, Vector3 fwd, float maxRange)
+    {
+        shapeCells.Clear();
+        foreach (ShapePart part in parts)
+        {
+            if (part.t == null) continue;
+            Matrix4x4 m = part.t.localToWorldMatrix;
+            foreach (Vector3 lp in part.pts)
+            {
+                Vector3 w = m.MultiplyPoint3x4(lp);
+                Vector3 flat = Vector3.ProjectOnPlane(w - origin, Vector3.up);
+                float h = flat.magnitude;
+                if (h > maxRange || h < 1f) continue;
+                int b = Mathf.RoundToInt(BearingOf(flat, fwd)) % BearingBins;
+                int rb = Mathf.RoundToInt(h / range * (RangeBins - 1));
+                if (rb < 0 || rb >= RangeBins) continue;
+                int cell = rb * BearingBins + b;
+                float slant = Vector3.Distance(w, origin);
+                if (!shapeCells.TryGetValue(cell, out float old) || slant < old) shapeCells[cell] = slant;
+            }
+        }
+        // Fill one-cell gaps between the points (a dense body, not a scatter of dots).
+        var filled = new List<KeyValuePair<int, float>>();
+        foreach (var kv in shapeCells)
+        {
+            int rb = kv.Key / BearingBins, b = kv.Key % BearingBins;
+            int right = rb * BearingBins + (b + 2) % BearingBins, mid = rb * BearingBins + (b + 1) % BearingBins;
+            if (!shapeCells.ContainsKey(mid) && shapeCells.ContainsKey(right)) filled.Add(new KeyValuePair<int, float>(mid, kv.Value));
+            if (rb + 2 < RangeBins)
+            {
+                int up2 = (rb + 2) * BearingBins + b, up1 = (rb + 1) * BearingBins + b;
+                if (!shapeCells.ContainsKey(up1) && shapeCells.ContainsKey(up2)) filled.Add(new KeyValuePair<int, float>(up1, kv.Value));
+            }
+        }
+        foreach (var kv in filled) shapeCells[kv.Key] = kv.Value;
+
+        foreach (var kv in shapeCells)
+        {
+            int rb = kv.Key / BearingBins, b = kv.Key % BearingBins;
+            bool edge = !shapeCells.ContainsKey(rb * BearingBins + (b + 1) % BearingBins)
+                     || !shapeCells.ContainsKey(rb * BearingBins + (b + BearingBins - 1) % BearingBins)
+                     || rb == 0 || !shapeCells.ContainsKey((rb - 1) * BearingBins + b)
+                     || rb == RangeBins - 1 || !shapeCells.ContainsKey((rb + 1) * BearingBins + b);
+            pending.Add(new PendingEcho
+            {
+                returnTime = Time.time + 2f * kv.Value / Mathf.Max(1f, pingSpeed),
+                bearing = b, dist = rb * range / (RangeBins - 1), spread = -1, strength = edge ? 1f : shapeFill
+            });
         }
     }
 
@@ -305,6 +415,13 @@ public class SonarDisplay : MonoBehaviour
     void Paint(PendingEcho e)
     {
         int rb = Mathf.RoundToInt(e.dist / range * (RangeBins - 1));
+        if (e.spread < 0)   // one cell of a creature's shape
+        {
+            if (rb < 0 || rb >= RangeBins) return;
+            int cell = rb * BearingBins + e.bearing;
+            if (e.strength > active[cell]) active[cell] = e.strength;
+            return;
+        }
         for (int s = -e.spread - 1; s <= e.spread + 1; s++)
         {
             int r = rb + s;

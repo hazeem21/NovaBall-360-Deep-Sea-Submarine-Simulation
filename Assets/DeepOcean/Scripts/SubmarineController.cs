@@ -31,6 +31,12 @@ public class SubmarineController : MonoBehaviour
 {
     public enum FlightMode { Free360, Gentle }
 
+    [Header("Movement")]
+    [Tooltip("Ticked: this script drives the submarine (Free 360 / Gentle below).\n" +
+             "Unticked: ANOTHER script moves it (e.g. the Orientation Cube's SubmarineLocomotion + Rotator). This one " +
+             "then only does the lights, depth, surface limit and bumps - no second driver fighting the first.")]
+    public bool controlMovement = true;
+
     [Header("Flight mode")]
     [Tooltip("Free 360: full rotation in every direction (for the NOVA ball).\nGentle: always upright, only a small tilt.")]
     public FlightMode flightMode = FlightMode.Free360;
@@ -174,8 +180,18 @@ public class SubmarineController : MonoBehaviour
         rb = GetComponent<Rigidbody>();
         rb.useGravity = false;                                     // neutral buoyancy
         rb.freezeRotation = true;                                  // collisions can't spin us; we steer rotation ourselves
-        rb.interpolation = RigidbodyInterpolation.Interpolate;     // smooth camera
-        rb.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;
+        if (controlMovement)
+        {
+            rb.interpolation = RigidbodyInterpolation.Interpolate;     // smooth camera
+            rb.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;
+        }
+        else
+        {
+            // Another script moves the transform directly: the Rigidbody must not move it too.
+            rb.isKinematic = true;
+            rb.interpolation = RigidbodyInterpolation.None;
+            rb.collisionDetectionMode = CollisionDetectionMode.ContinuousSpeculative;
+        }
 
         yaw = transform.eulerAngles.y;
         pendingRotation = rb.rotation;
@@ -376,8 +392,10 @@ public class SubmarineController : MonoBehaviour
             if (kb.leftArrowKey.isPressed) rightX -= 1f;
             boosting |= kb.leftShiftKey.isPressed;
             levelInput |= kb.spaceKey.isPressed;
-            toggleLights |= kb.lKey.wasPressedThisFrame;
-            if (kb.mKey.wasPressedThisFrame) SwitchFlightMode();
+            // L = headlights, but only when this script drives: the Orientation Cube's movement uses L (hold) to level
+            // out. Then the headlights are on F (below), like the Nova Controller Test scene.
+            if (controlMovement) toggleLights |= kb.lKey.wasPressedThisFrame;
+            if (controlMovement && kb.mKey.wasPressedThisFrame) SwitchFlightMode();
             if (kb.kKey.wasPressedThisFrame) SetFloodLights(!floodLightsOn);
             if (kb.minusKey.wasPressedThisFrame) ChangeBrightness(-0.25f);
             if (kb.equalsKey.wasPressedThisFrame) ChangeBrightness(+0.25f);
@@ -507,6 +525,13 @@ public class SubmarineController : MonoBehaviour
     {
         float dt = Time.fixedDeltaTime;
         touchingRock = false;
+        if (!controlMovement)
+        {
+            // Another script drives: only keep the read-outs up to date.
+            if (scaleSettings != null) depthMetres = scaleSettings.WorldYToDepthMetres(transform.position.y);
+            currentAngles = transform.eulerAngles;
+            return;
+        }
         if (flightMode == FlightMode.Free360) FlyFree360(dt);
         else FlyGentle(dt);
 
@@ -686,6 +711,20 @@ public class SubmarineController : MonoBehaviour
             if (!found || h.distance < nearest.distance) { nearest = h; found = true; }
         }
         return found;
+    }
+
+    // Surface limit when another script drives (it doesn't know where the sea surface is): the pilot's hip never goes
+    // higher than when floating. (When this script drives, Free 360 / Gentle and the wave floating do this.)
+    void LateUpdate()
+    {
+        if (controlMovement || rb == null) return;
+        float ceilingY = WaterY(transform.position) - minDepthBelowSurface;
+        if (transform.position.y > ceilingY)
+        {
+            Vector3 p = transform.position;
+            p.y = ceilingY;
+            transform.position = p;
+        }
     }
 
     void OnCollisionEnter(Collision collision)

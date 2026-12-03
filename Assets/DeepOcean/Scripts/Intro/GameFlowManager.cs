@@ -2,7 +2,7 @@ using System.Collections;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
-/// Runs the intro: fly the helicopter (HeliFlight) -> come down onto the Mana One pad ->
+/// Runs the intro: fly the helicopter (HeliFlight, or the autopilot flies it) -> come down onto the Mana One pad ->
 /// fade into the submarine hanging on the crane claw -> press R to open the claw and drop into the sea -> dive.
 public class GameFlowManager : MonoBehaviour
 {
@@ -34,11 +34,38 @@ public class GameFlowManager : MonoBehaviour
     [Tooltip("Seconds for the rotors to slow down after landing.")]
     public float rotorSpinDown = 4f;
 
+    [Header("Autopilot (HeliAutopilotApproach)")]
+    [Tooltip("Ticked: the autopilot flies the helicopter to the pad and lands it by itself (good for VR). " +
+             "Unticked: you fly it yourself with the keys.")]
+    public bool useAutopilot = true;
+    [Tooltip("The HeliAutopilotApproach on the helicopter. Leave its own 'Auto Start' unticked: this starts it.")]
+    public HeliAutopilotApproach autopilot;
+    [Tooltip("Seconds of hovering at the start (to look around) before the autopilot flies off.")]
+    public float autopilotStartDelay = 3f;
+
     [Header("Submarine + crane")]
     [Tooltip("Submarine_Rig")] public Transform submarine;
     [Tooltip("The SubmarineController on Submarine_Rig")] public SubmarineController subController;
     [Tooltip("The CraneClaw on ManaOne_CraneClaw")] public CraneClaw claw;
+    [Tooltip("Other scripts that MOVE the submarine (e.g. the Orientation Cube's SubmarineLocomotion and Rotator). " +
+             "They are switched off while it hangs on the claw, and on when it hits the water.")]
+    public Behaviour[] subMovementScripts;
+    [Tooltip("Ticked: the submarine drops onto the real sea surface (found automatically). " +
+             "Unticked: it drops to 'Sea Level Y' below.")]
+    public bool autoSeaLevel = true;
     public float seaLevelY = 0f;
+
+    [Header("The drop (after R)")]
+    [Tooltip("Seconds after the claw starts opening before the submarine slips out.")]
+    public float slipOutDelay = 0.35f;
+    [Tooltip("How far the nose tips down while falling (degrees).")]
+    public float fallNoseDown = 8f;
+    [Tooltip("How deep the hit carries it under the surface before it bobs back up (m, roughly).")]
+    public float plungeDepth = 6f;
+    [Tooltip("Seconds for the bobbing to die down after the splash.")]
+    public float settleTime = 4f;
+    [Tooltip("How hard the splash shakes the submarine (degrees).")]
+    public float splashShake = 3f;
 
     [Header("Extras")]
     public ScreenFader fader;
@@ -55,6 +82,9 @@ public class GameFlowManager : MonoBehaviour
 
     Rigidbody subBody;
     bool subWasKinematic;
+    bool autopilotLanded;
+
+    bool UsingAutopilot => useAutopilot && autopilot != null;
 
     void Awake()
     {
@@ -78,18 +108,40 @@ public class GameFlowManager : MonoBehaviour
         submarine.SetParent(claw.transform, true);
         subBody.isKinematic = true;
         subController.enabled = false;
+        // The Orientation Cube's own movement: found by itself if you left the list empty.
+        if (subMovementScripts == null || subMovementScripts.Length == 0)
+        {
+            var found = new System.Collections.Generic.List<Behaviour>();
+            var loco = submarine.GetComponent<SubmarineLocomotion>();
+            var rot = submarine.GetComponent<Rotator>();
+            if (loco) found.Add(loco);
+            if (rot) found.Add(rot);
+            subMovementScripts = found.ToArray();
+        }
+        SetMovementScripts(false);
 
         if (skipHelicopter)
         {
             heliFlight.enabled = false;
+            if (autopilot) autopilot.enabled = false;
             SitIn(subSeat);
             stage = Stage.HangingOnCrane;
         }
         else
         {
-            heliFlight.enabled = true;
             SitIn(heliSeat);
             stage = Stage.FlyingHelicopter;
+            if (UsingAutopilot)
+            {
+                heliFlight.enabled = false;   // the autopilot flies; the keys do nothing
+                autopilot.OnApproachComplete += OnAutopilotLanded;
+                StartCoroutine(StartAutopilot());
+            }
+            else
+            {
+                heliFlight.enabled = true;
+                if (autopilot) autopilot.enabled = false;   // you fly: L doesn't start the autopilot either
+            }
         }
     }
 
@@ -97,12 +149,27 @@ public class GameFlowManager : MonoBehaviour
     {
         ApplyPlayerSize();   // so you can try different Player Sizes while playing
 
-        if (stage == Stage.FlyingHelicopter && IsTouchingDown())
+        // Landed: the autopilot says so, or the skids are just above the pad (the same check for both ways of flying,
+        // so the intro also carries on if the deck stops the autopilot a little above its own touchdown point).
+        if (stage == Stage.FlyingHelicopter && (autopilotLanded || IsTouchingDown()))
             StartCoroutine(LandAndSwitchToSubmarine());
 
         var kb = Keyboard.current;
         if (stage == Stage.HangingOnCrane && kb != null && kb.rKey.wasPressedThisFrame)
             StartCoroutine(ReleaseSubmarine());
+    }
+
+    IEnumerator StartAutopilot()
+    {
+        yield return new WaitForSeconds(autopilotStartDelay);
+        if (stage == Stage.FlyingHelicopter && autopilot && !autopilot.IsActive) autopilot.StartApproach();
+    }
+
+    void OnAutopilotLanded() => autopilotLanded = true;
+
+    void OnDestroy()
+    {
+        if (autopilot) autopilot.OnApproachComplete -= OnAutopilotLanded;
     }
 
     bool IsTouchingDown()
@@ -124,8 +191,9 @@ public class GameFlowManager : MonoBehaviour
     {
         stage = Stage.SwitchingToSub;
 
-        // Stop flying and settle the skids onto the deck
+        // Stop flying (you or the autopilot) and settle the skids onto the deck
         heliFlight.enabled = false;
+        if (autopilot) autopilot.enabled = false;
         Transform heli = heliFlight.transform;
         Vector3 from = heli.position;
         float skidOffset = heliCollision ? from.y - heliCollision.BottomY : skidHeight;
@@ -167,20 +235,72 @@ public class GameFlowManager : MonoBehaviour
         stage = Stage.Dropping;
         if (oceanAudio) oceanAudio.PlayClawRelease();
         SetAudio(OceanAudioManager.AudioMode.Ocean);              // crane sound fades, ocean sounds take over
-        yield return claw.Open();
-
+        StartCoroutine(claw.Open());                // the fingers open...
+        yield return new WaitForSeconds(slipOutDelay);   // ...and the submarine slips out part-way
         submarine.SetParent(null, true);            // let go of the claw
-        float speed = 0f;
-        while (submarine.position.y > seaLevelY)    // simple fall down to the water
-        {
-            speed += 9.81f * Time.deltaTime;
-            submarine.position += Vector3.down * speed * Time.deltaTime;
-            yield return null;
-        }
+        yield return FallAndSplash();
 
         subBody.isKinematic = subWasKinematic;
         subController.enabled = true;               // the normal submarine controls take over
+        SetMovementScripts(true);                   // and the submarine's own movement scripts, if it has any
         stage = Stage.Diving;
+    }
+
+    // A real drop: gravity (with a little air drag), the nose tipping down, a hit on the water, a plunge under the
+    // surface and bobbing back up to floating height - instead of sliding down at a steady pace.
+    IEnumerator FallAndSplash()
+    {
+        Quaternion level = submarine.rotation;
+        float rollSide = Random.value < 0.5f ? -1f : 1f;
+        float v = 0f;                       // vertical speed (m/s, + = up)
+        float fallTime = 0f;
+
+        // 1. Falling through the air.
+        while (submarine.position.y > SurfaceY(submarine.position))
+        {
+            float dt = Time.deltaTime;
+            v += (-9.81f + 0.004f * v * v) * dt;             // gravity minus a little air drag
+            submarine.position += Vector3.up * (v * dt);
+            fallTime += dt;
+            float tip = Mathf.Clamp01(fallTime / 1.2f);
+            submarine.rotation = level * Quaternion.Euler(fallNoseDown * tip, 0f, rollSide * 2f * Mathf.Sin(fallTime * 3f) * tip);
+            yield return null;
+        }
+
+        // 2. Splash: the water brakes it hard, it plunges under, then floats back up and bobs.
+        float floatY = SurfaceY(submarine.position) - (subController ? subController.minDepthBelowSurface : 0f);
+        // A damped spring towards floating height, tuned so the plunge goes about 'plungeDepth' under.
+        v *= 0.55f;                                          // the hit itself takes a lot of speed away
+        float omega = Mathf.Max(0.5f, Mathf.Abs(v) / Mathf.Max(0.5f, plungeDepth) * 0.6f);
+        float damping = 2f * 0.45f * omega;                  // a bit under critical: one or two bobs
+        Quaternion entry = submarine.rotation;
+        for (float t = 0f; t < settleTime; t += Time.deltaTime)
+        {
+            float dt = Time.deltaTime;
+            float y = submarine.position.y;
+            v += (omega * omega * (floatY - y) - damping * v) * dt;
+            submarine.position += Vector3.up * (v * dt);
+            float k = t / settleTime;
+            float shake = splashShake * Mathf.Exp(-6f * t);   // a sharp jolt that dies away
+            Quaternion jolt = Quaternion.Euler(shake * Mathf.Sin(t * 37f), 0f, shake * Mathf.Sin(t * 29f + 1f));
+            submarine.rotation = Quaternion.Slerp(entry, level, Mathf.SmoothStep(0f, 1f, k)) * jolt;
+            yield return null;
+        }
+        submarine.rotation = level;
+    }
+
+    float SurfaceY(Vector3 p)
+    {
+        if (!autoSeaLevel) return seaLevelY;
+        URPOcean ocean = URPOcean.Instance;
+        if (ocean != null && ocean.isActiveAndEnabled) return ocean.GetWaterHeight(p.x, p.z);
+        return OceanVizWorld.SurfaceY;                       // the Abyssal sea surface
+    }
+
+    void SetMovementScripts(bool on)
+    {
+        if (subMovementScripts == null) return;
+        foreach (Behaviour b in subMovementScripts) if (b) b.enabled = on;
     }
 
     void SitIn(Transform seat)

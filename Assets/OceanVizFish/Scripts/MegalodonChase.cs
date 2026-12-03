@@ -40,6 +40,10 @@ public class MegalodonChase : MonoBehaviour
     public float lockedOnRangeMultiplier = 1.5f;
     [Tooltip("Hunt at any depth it sees you (megalodons hunted near the surface too). Off: only near its own depths.")]
     public bool huntAtAnyDepth = true;
+    [Tooltip("The world is 'World Scale' times bigger than the original design (AbyssalWorldSettings). Ticked: the " +
+             "distances above (sight, notice, stalk) grow with it, so it notices your headlights from as far away as " +
+             "it did in the original-size world. Unticked: the numbers are real metres in this scene.")]
+    public bool scaleWithWorld = true;
 
     [Header("Stalking (while not hunting)")]
     [Tooltip("Follow the submarine around from its own depths, so you can meet it wherever you dive.")]
@@ -222,9 +226,10 @@ public class MegalodonChase : MonoBehaviour
     /// <summary>How far (m) it can see the submarine, from the daylight at its depth and the submarine's headlights.</summary>
     float SightRange(float realDepth, bool lightsOn)
     {
-        if (realDepth < sunlitZoneBottom) return sunlitSight;              // daylight: sees it clearly, but not far
-        float lights = lightsOn ? noticeDistance : 0f;
-        if (realDepth < twilightZoneBottom) return Mathf.Max(twilightSight, lights);   // a faint silhouette, or the lights
+        float k = WorldK;
+        if (realDepth < sunlitZoneBottom) return sunlitSight * k;          // daylight: sees it clearly, but not far
+        float lights = lightsOn ? noticeDistance * k : 0f;
+        if (realDepth < twilightZoneBottom) return Mathf.Max(twilightSight * k, lights);   // a faint silhouette, or the lights
         return lights;                                                     // pitch dark: only the lights
     }
 
@@ -232,7 +237,7 @@ public class MegalodonChase : MonoBehaviour
     void Stalk(Vector3 me, Vector3 sub)
     {
         Vector2 flat = new Vector2(sub.x - me.x, sub.z - me.z);
-        if (stalkSubmarine && flat.magnitude > stalkRadius)
+        if (stalkSubmarine && flat.magnitude > stalkRadius * WorldK)
         {
             float half = Mathf.Max(2f, BodyLength() * 0.5f);
             float y = Mathf.Clamp(sub.y, school.BottomY + half, school.TopY - half);   // its own depth band
@@ -245,6 +250,8 @@ public class MegalodonChase : MonoBehaviour
             school.EndOverride();   // close enough: roam freely around here
         }
     }
+
+    float WorldK => scaleWithWorld ? Mathf.Max(1f, AbyssalGarden.Layout.Scale) : 1f;
 
     float BodyLength()
     {
