@@ -11,6 +11,14 @@ public class SubmarineLocomotion : MonoBehaviour
     [SerializeField] float heaveSpeed = 4.0f;
     [SerializeField] float swaySpeed = 3.5f;
 
+    [Header("Boost (hold Left Shift)")]
+    [Tooltip("Top speed while boosting = Max Forward Speed x this.")]
+    [SerializeField] float boostSpeedMultiplier = 3.0f;
+    [Tooltip("How much quicker it speeds up while boosting.")]
+    [SerializeField] float boostAccelerationMultiplier = 2.5f;
+    [Tooltip("Boost also makes going up / down (Space / Left Ctrl) faster.")]
+    [SerializeField] bool boostAffectsHeave = true;
+
     [Header("Hydrodynamic Drag")]
     [SerializeField] float linearWaterDrag = 1.4f;
     [SerializeField] float angularWaterDrag = 3.2f;
@@ -92,15 +100,21 @@ public class SubmarineLocomotion : MonoBehaviour
             currentPitchVel = currentYawVel = currentRollVel = 0f;
         }
 
+        // Boost (hold Left Shift): faster top speed and quicker acceleration, forward only
+        bool boosting = Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift);
+        float speedBoost = boosting ? boostSpeedMultiplier : 1f;
+        float accelBoost = boosting ? boostAccelerationMultiplier : 1f;
+
         // --- 2. LINEAR THRUST + WATER DRAG ---
         float targetSurge = throttleInput >= 0f
-            ? throttleInput * maxForwardSpeed
+            ? throttleInput * maxForwardSpeed * speedBoost
             : throttleInput * maxReverseSpeed;
 
-        float surgeRate = Mathf.Abs(throttleInput) > 0.01f ? surgeAcceleration : linearWaterDrag;
+        float surgeRate = Mathf.Abs(throttleInput) > 0.01f ? surgeAcceleration * accelBoost : linearWaterDrag;
         currentLocalVel.z = Mathf.MoveTowards(currentLocalVel.z, targetSurge, surgeRate * Time.deltaTime);
         currentLocalVel.x = Mathf.Lerp(currentLocalVel.x, swayInput * swaySpeed, linearWaterDrag * Time.deltaTime);
-        currentWorldHeave = Mathf.Lerp(currentWorldHeave, heaveInput * heaveSpeed, linearWaterDrag * Time.deltaTime);
+        float heaveTarget = heaveInput * heaveSpeed * (boostAffectsHeave ? speedBoost : 1f);
+        currentWorldHeave = Mathf.Lerp(currentWorldHeave, heaveTarget, linearWaterDrag * Time.deltaTime);
 
         // --- 3. UNRESTRICTED 360° ANGULAR VELOCITIES ---
         float targetYaw = rudderInput * maxYawRate;

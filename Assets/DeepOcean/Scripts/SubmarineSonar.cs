@@ -60,6 +60,11 @@ public class SubmarineSonar : MonoBehaviour
     [Tooltip("ON: the sound plays only when the sonar finds a creature / object (not just the seabed), " +
              "at the moment the wave reaches it – like an echo. OFF: a sound on every ping.")]
     public bool soundOnlyWhenDetected = true;
+    [Tooltip("Play the ping sound the moment you send every ping (even in empty water), so you always hear the sonar. " +
+             "The echo above still plays on top when something is found.")]
+    public bool soundOnEveryPing = true;
+    [Tooltip("Loudness of the echo compared to the ping (0-1).")]
+    [Range(0f, 1f)] public float echoVolume = 0.5f;
 
     [Header("Read-only (for checking)")]
     [SerializeField] int lastPingDetections;
@@ -74,7 +79,7 @@ public class SubmarineSonar : MonoBehaviour
     bool urpScan;
     float waveRadius, pingTimer;
     bool expanding;
-    AudioSource audioSource;
+    AudioSource audioSource, echoSource;
     SubmarineController submarine;
     InputAction pingAction;
 
@@ -94,6 +99,14 @@ public class SubmarineSonar : MonoBehaviour
             audioSource = gameObject.AddComponent<AudioSource>();
             audioSource.playOnAwake = false;
             audioSource.spatialBlend = 0f;
+            audioSource.ignoreListenerPause = true;
+            echoSource = gameObject.AddComponent<AudioSource>();   // a second source, so the echo doesn't cut the ping
+            echoSource.playOnAwake = false;
+            echoSource.spatialBlend = 0f;
+        }
+        else
+        {
+            Debug.LogWarning("[SubmarineSonar] No Ping Clip set: the sonar is silent. Drag Assets/Sounds/sonar.mp3 into Ping Clip.");
         }
 
         pingAction = new InputAction("Sonar Ping", InputActionType.Button);
@@ -195,7 +208,7 @@ public class SubmarineSonar : MonoBehaviour
         }
 
         pingForward = transform.forward;
-        if (audioSource != null && !soundOnlyWhenDetected) audioSource.PlayOneShot(pingClip, pingVolume);
+        if (audioSource != null && (soundOnEveryPing || !soundOnlyWhenDetected)) audioSource.PlayOneShot(pingClip, pingVolume);
 
         // Detect everything around the submarine (but not the submarine itself).
         detected.Clear();
@@ -217,9 +230,10 @@ public class SubmarineSonar : MonoBehaviour
         if (audioSource != null && soundOnlyWhenDetected && nearestObject < float.MaxValue)
         {
             float delay = nearestObject / Mathf.Max(1f, waveExpandSpeed);
-            audioSource.clip = pingClip;
-            audioSource.volume = pingVolume;
-            audioSource.PlayDelayed(delay);
+            AudioSource src = echoSource != null ? echoSource : audioSource;
+            src.clip = pingClip;
+            src.volume = pingVolume * (soundOnEveryPing ? echoVolume : 1f);
+            src.PlayDelayed(delay);
         }
         Debug.Log($"[SubmarineSonar] Ping – {detected.Count} hit(s) within {minSonarRange}-{maxSonarRange} m" +
                   (nearestObject < float.MaxValue ? $", nearest object {nearestObject:0} m" : ", no objects (only seabed / open water)"));

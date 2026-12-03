@@ -106,11 +106,15 @@
         },
         {
             "species": "Megalodon",
-            "scale": 38.11262130737305
+            "scale": 58.23213195800781
         },
         {
             "species": "Monk Seal",
             "scale": 4.000000476837158
+        },
+        {
+            "species": "Mosasaurus",
+            "scale": 8.00000286102295
         },
         {
             "species": "Myctophids",
@@ -119,6 +123,14 @@
         {
             "species": "Ocean Sunfish",
             "scale": 4.0
+        },
+        {
+            "species": "Orca",
+            "scale": 3.500000238418579
+        },
+        {
+            "species": "Pliosaurus",
+            "scale": 8.000000953674317
         },
         {
             "species": "Red Mullet",
