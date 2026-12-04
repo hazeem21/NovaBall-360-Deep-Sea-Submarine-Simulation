@@ -73,35 +73,26 @@ public class SubmarineLocomotion : MonoBehaviour
     void Update()
     {
         // --- 1. PILOT CONTROLS ---
-        float throttleInput = Input.GetAxisRaw("Vertical");     // W / S (Forward / Reverse)
-        float rudderInput = Input.GetAxisRaw("Horizontal");     // A / D (Yaw Left / Right)
+        // All input comes from SubControls (Assets/Scripts/Controls), which merges the keyboard,
+        // the HOTAS Warthog stick + throttle and the TFRP pedals. Every binding can be changed
+        // in the built game with F10 (Controls menu). Default keys are the same as before.
+        float throttleInput = SubControls.Surge();                       // W / S, throttle levers, toe brakes
+        float rudderInput = SubControls.Axis(SubControls.Yaw);           // A / D, pedals rudder
+        float pitchInput = SubControls.Axis(SubControls.Pitch);          // Up / Down arrows, stick forward/back
+        float rollInput = SubControls.Axis(SubControls.Roll);            // Z / C, stick left/right
+        float heaveInput = SubControls.Axis(SubControls.Heave);          // Space / Left Ctrl, throttle slew up/down
+        float swayInput = SubControls.Axis(SubControls.Sway);            // Q / E, throttle slew left/right
 
-        float pitchInput = 0f;                                  // Up / Down Arrows (Full 360 Pitch)
-        if (Input.GetKey(KeyCode.UpArrow)) pitchInput -= 1f;
-        if (Input.GetKey(KeyCode.DownArrow)) pitchInput += 1f;
-
-        float rollInput = 0f;                                   // Z / C (Full 360 Barrel Roll)
-        if (Input.GetKey(KeyCode.Z)) rollInput += 1f;
-        if (Input.GetKey(KeyCode.C)) rollInput -= 1f;
-
-        float heaveInput = 0f;                                  // Space / Left Ctrl (Ballast Up / Down)
-        if (Input.GetKey(KeyCode.Space)) heaveInput += 1f;
-        if (Input.GetKey(KeyCode.LeftControl)) heaveInput -= 1f;
-
-        float swayInput = 0f;                                   // Q / E (Lateral Thrusters)
-        if (Input.GetKey(KeyCode.E)) swayInput += 1f;
-        if (Input.GetKey(KeyCode.Q)) swayInput -= 1f;
-
-        // Emergency All-Stop (R)
-        if (Input.GetKeyDown(KeyCode.R))
+        // Emergency All-Stop (R / stick red button)
+        if (SubControls.Pressed(SubControls.AllStop))
         {
             currentLocalVel = Vector3.zero;
             currentWorldHeave = 0f;
             currentPitchVel = currentYawVel = currentRollVel = 0f;
         }
 
-        // Boost (hold Left Shift): faster top speed and quicker acceleration, forward only
-        bool boosting = Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift);
+        // Boost (hold Left Shift / throttle button): faster top speed and quicker acceleration, forward only
+        bool boosting = SubControls.Held(SubControls.Boost);
         float speedBoost = boosting ? boostSpeedMultiplier : 1f;
         float accelBoost = boosting ? boostAccelerationMultiplier : 1f;
 
@@ -123,8 +114,8 @@ public class SubmarineLocomotion : MonoBehaviour
         // Combine manual barrel roll (Z/C) with subtle natural rudder banking
         float targetRoll = (rollInput * maxRollRate) - (rudderInput * maxYawRate * turnBankFactor);
 
-        // Optional: Hold 'L' if the pilot wants the gyro-stabilizer to level the sub right-side up
-        if (Input.GetKey(KeyCode.L))
+        // Optional: Hold 'L' (or the stick paddle) if the pilot wants the gyro-stabilizer to level the sub right-side up
+        if (SubControls.Held(SubControls.Level))
         {
             Vector3 euler = transform.localEulerAngles;
             float pitchErr = NormalizeAngle(euler.x);

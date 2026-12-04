@@ -5,9 +5,7 @@ using UnityEngine.Rendering.HighDefinition;   // was UnityEngine.Rendering.Unive
 
 public class SubmarineLightAndSonar : MonoBehaviour
 {
-    [Header("Controls")]
-    [SerializeField] KeyCode toggleLightKey = KeyCode.F;
-    [SerializeField] KeyCode manualPingKey = KeyCode.Tab;
+    // Controls: lights and sonar ping now come from SubControls (Assets/Scripts/Controls), F10 in game to rebind.
 
     [Header("Submarine Floodlights")]
     [SerializeField] List<Light> externalFloodlights = new List<Light>();
@@ -93,10 +91,16 @@ public class SubmarineLightAndSonar : MonoBehaviour
 
     void Update()
     {
-        // Toggle Floodlights ON / Sonar Night-Vision OFF with 'F'
-        if (Input.GetKeyDown(toggleLightKey))
+        // Toggle Floodlights ON / Sonar Night-Vision OFF with 'F' (press to toggle)
+        if (SubControls.Pressed(SubControls.LightsToggle))
         {
             lightsOn = !lightsOn;
+            ApplyLightingMode(lightsOn);
+        }
+        // On/off switch (Warthog EAC toggle): switch up = lights on, switch down = lights off
+        if (SubControls.Pressed(SubControls.LightsSwitch) || SubControls.Released(SubControls.LightsSwitch))
+        {
+            lightsOn = SubControls.Held(SubControls.LightsSwitch);
             ApplyLightingMode(lightsOn);
         }
 
@@ -110,7 +114,7 @@ public class SubmarineLightAndSonar : MonoBehaviour
             }
         }
         // Manual ping (Tab) now works with the lights on too (was: sonar mode only)
-        if (Input.GetKeyDown(manualPingKey))
+        if (SubControls.Pressed(SubControls.SonarPing))   // Tab / stick trigger
         {
             TriggerSonarPing();
         }

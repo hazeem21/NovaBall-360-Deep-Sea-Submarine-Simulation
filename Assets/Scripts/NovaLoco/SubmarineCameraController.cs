@@ -6,9 +6,6 @@ public class SubmarineCameraController : MonoBehaviour
     [SerializeField] Camera cockpitCamera;
     [SerializeField] Camera exteriorCamera;
 
-    [Header("Switch Controls")]
-    [SerializeField] KeyCode switchKey = KeyCode.V;
-
     [Header("Exterior Orbit Inspection")]
     [SerializeField] Transform orbitTarget;        // Assign Orientation Cube or NOVA_ABYSS_Submarine
     [SerializeField] float defaultDistance = 6.0f;
@@ -32,7 +29,7 @@ public class SubmarineCameraController : MonoBehaviour
     void Update()
     {
         // Press V to toggle between Cockpit and Exterior view
-        if (Input.GetKeyDown(switchKey))
+        if (SubControls.Pressed(SubControls.SwitchCamera))   // V / stick hat H4 push (rebind with F10)
         {
             isCockpitView = !isCockpitView;
             SetActiveCamera(isCockpitView);
