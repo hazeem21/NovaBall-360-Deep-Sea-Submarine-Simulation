@@ -1,0 +1,41 @@
+{
+    "version": 2,
+    "slots": [
+        {
+            "action": "Forward (main propeller ahead)",
+            "slot": 0,
+            "path": "<Keyboard>/w",
+            "processors": ""
+        },
+        {
+            "action": "Propeller throttle (port)",
+            "slot": 0,
+            "path": "",
+            "processors": ""
+        },
+        {
+            "action": "Propeller throttle (starboard)",
+            "slot": 0,
+            "path": "",
+            "processors": ""
+        },
+        {
+            "action": "Astern / braking (port pedal)",
+            "slot": 0,
+            "path": "",
+            "processors": ""
+        },
+        {
+            "action": "Astern / braking (starboard pedal)",
+            "slot": 0,
+            "path": "",
+            "processors": ""
+        },
+        {
+            "action": "Astern gear (hold)",
+            "slot": 0,
+            "path": "",
+            "processors": ""
+        }
+    ]
+}

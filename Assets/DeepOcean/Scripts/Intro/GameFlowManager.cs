@@ -176,7 +176,8 @@ public class GameFlowManager : MonoBehaviour
 
         var kb = Keyboard.current;
         if (kb != null && kb[skipKey].wasPressedThisFrame) SkipToCrane();
-        if (stage == Stage.HangingOnCrane && kb != null && kb.rKey.wasPressedThisFrame)
+        // Release key comes from the controls list (R by default, rebindable in F10 like every other button).
+        if (stage == Stage.HangingOnCrane && SubControls.Pressed(SubControls.Release))
             StartCoroutine(ReleaseSubmarine());
     }
 

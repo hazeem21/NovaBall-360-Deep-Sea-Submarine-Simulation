@@ -36,6 +36,9 @@ public class SubmarineController : MonoBehaviour
              "Unticked: ANOTHER script moves it (e.g. the Orientation Cube's SubmarineLocomotion + Rotator). This one " +
              "then only does the lights, depth, surface limit and bumps - no second driver fighting the first.")]
     public bool controlMovement = true;
+    [Tooltip("ON: the headlight buttons come from the F10 controls list (SubControls: 'Headlights' rows, F by default " +
+             "and the Warthog EAC switch), so they can be rebound. OFF: the old hard-coded F key.")]
+    public bool useSubControls = true;
 
     [Header("Flight mode")]
     [Tooltip("Free 360: full rotation in every direction (for the NOVA ball).\nGentle: always upright, only a small tilt.")]
@@ -430,7 +433,7 @@ public class SubmarineController : MonoBehaviour
             if (simKb.numpadMinusKey.isPressed) thrust -= 1f;
             boosting |= simKb.numpadEnterKey.isPressed;
             levelInput |= simKb.numpad0Key.isPressed;
-            toggleLights |= simKb.fKey.wasPressedThisFrame;
+            if (!useSubControls) toggleLights |= simKb.fKey.wasPressedThisFrame;   // old hard-coded F (now in SubControls)
         }
 
         if (xrLeftStick != null)
@@ -494,6 +497,17 @@ public class SubmarineController : MonoBehaviour
         verticalInput = Mathf.Clamp(verticalInput, -1f, 1f);
         pitchInput = Mathf.Clamp(pitchInput, -1f, 1f);
         rollInput = Mathf.Clamp(rollInput, -1f, 1f);
+
+        // Headlights from the F10 controls list: a press toggles, the Warthog on/off switch sets them directly.
+        if (useSubControls)
+        {
+            toggleLights |= SubControls.Pressed(SubControls.LightsToggle);
+            if (SubControls.Pressed(SubControls.LightsSwitch) || SubControls.Released(SubControls.LightsSwitch))
+            {
+                autoLightsDone = true;
+                SetHeadlights(SubControls.Held(SubControls.LightsSwitch));
+            }
+        }
 
         if (toggleLights)
         {

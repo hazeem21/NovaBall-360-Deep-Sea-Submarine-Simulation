@@ -68037,7 +68037,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!4 &903359413
 Transform:
   m_ObjectHideFlags: 0
@@ -82004,7 +82004,7 @@ Transform:
   m_GameObject: {fileID: 1076741497}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 12.929106, y: 8.661213, z: 12.272999}
+  m_LocalPosition: {x: 1172.7013, y: 75.46766, z: -233.51271}
   m_LocalScale: {x: 4000, y: 4000, z: 4000}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -92116,7 +92116,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!114 &1217421846
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -143857,7 +143857,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 441482e8936e35048a1dffac814e3ef8, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  m_Profile: {fileID: 11400000, guid: dcf18c16cf194994390ee2490ffffc2b, type: 2}
+  m_Profile: {fileID: 0}
   m_StaticLightingSkyUniqueID: 0
   m_StaticLightingCloudsUniqueID: 0
   m_StaticLightingVolumetricClouds: 0
@@ -168365,6 +168365,7 @@ GameObject:
   - component: {fileID: 5241839566692603131}
   - component: {fileID: 5241839566692603130}
   - component: {fileID: 5241839566692603129}
+  - component: {fileID: 5241839566692603132}
   m_Layer: 0
   m_Name: Orientation Cube
   m_TagString: Untagged
@@ -168392,9 +168393,9 @@ MonoBehaviour:
   heaveTopSpeed: 3
   heaveAcceleration: 1
   ballastResponseTime: 1.5
-  swayTopSpeed: 2
-  swayAcceleration: 1.2
-  swayResponseTime: 0.4
+  swayTopSpeed: 9
+  swayAcceleration: 7
+  swayResponseTime: 0.2
   maxYawRate: 45
   maxPitchRate: 35
   maxRollRate: 75
@@ -168404,6 +168405,13 @@ MonoBehaviour:
   lowSpeedAuthority: 0.3
   fullAuthoritySpeed: 4
   levelGain: 3
+  smoothRotation: 1
+  surgeSpeedScale: 2.5
+  heaveSpeedScale: 5
+  swaySpeedScale: 3
+  turnRateScale: 1.3
+  responseTimeScale: 0.6
+  flankBoostsHeave: 1
   maxWheelieAngle: 12
   wheelieFrequency: 3.2
   wheelieDamping: 0.45
@@ -168465,6 +168473,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::SubmarineController
   controlMovement: 0
+  useSubControls: 1
   flightMode: 0
   maxForwardSpeed: 12
   maxReverseSpeed: 4
@@ -168548,6 +168557,7 @@ MonoBehaviour:
   echoVolume: 0.5
   lastPingDetections: 0
   waveMode: 
+  useSubControls: 1
 --- !u!114 &5241839566692603130
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -168599,6 +168609,64 @@ MonoBehaviour:
   size: {x: 3.3906, y: 3.1965, z: 3.4454}
   scale: 0.95
   showGizmo: 1
+--- !u!114 &5241839566692603132
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5241839566692603123}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 24110a66b39e035468e551e7f64d8384, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::SubVitals
+  status: Not running (press Play)
+  depthMetres: 0
+  depthZone: 
+  pressureAtm: 0
+  pressureBar: 0
+  waterTempC: 0
+  speedMps: 0
+  speedKnots: 0
+  verticalSpeedMpm: 0
+  headingDeg: 0
+  pitchDeg: 0
+  rollDeg: 0
+  oxygenPercent: 100
+  oxygenMinutesLeft: 0
+  co2Percent: 0
+  scrubbersOn: 0
+  batteryPercent: 100
+  powerDrawPctPerMin: 0
+  batteryMinutesLeft: 0
+  hullStressPercent: 0
+  hullIntegrityPercent: 100
+  hullHits: 0
+  headlightsOn: 0
+  floodlightsOn: 0
+  noiseLevel: 0
+  throttle: 0
+  ballast: 0
+  oxygenFullTankMinutes: 30
+  co2RisePerMinute: 0.2
+  co2ScrubPerMinute: 0.3
+  co2WarningPercent: 2
+  baseLoadPerMinute: 0.5
+  propellerPerMinuteAtFull: 3
+  headlightsPerMinute: 1
+  floodlightsPerMinute: 0.5
+  scrubbersPerMinute: 0.3
+  sonarPingCost: 0.2
+  ratedDepthMetres: 11500
+  crushDamagePerMinutePer10Pct: 5
+  impactDamagePerMps: 2
+  loudestSpeed: 16
+  propellerNoise: 60
+  flankNoise: 20
+  impactNoisePerMps: 20
+  impactNoiseFadeSeconds: 1.5
+  lowWarningPercent: 20
 --- !u!33 &5241839567443299651
 MeshFilter:
   m_ObjectHideFlags: 0

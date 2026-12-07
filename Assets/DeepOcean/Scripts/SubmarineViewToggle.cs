@@ -2,7 +2,8 @@ using UnityEngine;
 using UnityEngine.InputSystem;
 
 /// <summary>
-/// Press C (gamepad Y / north button, or B on the right Quest controller) to switch between:
+/// Press V (the "Switch camera" control in the F10 menu, default V / stick hat H4 push),
+/// Numpad ., gamepad Y / north button, or B on the right Quest controller to switch between:
 ///   COCKPIT view  - the pilot's eyes (used in the NOVA ball)
 ///   OUTSIDE view  - behind and above the submarine, so you can SEE it moving (for testing)
 ///
@@ -27,7 +28,8 @@ public class SubmarineViewToggle : MonoBehaviour
     void OnEnable()
     {
         toggleAction = new InputAction("Toggle View", InputActionType.Button);
-        toggleAction.AddBinding("<Keyboard>/c");
+        // C was removed here: C is Roll in SubControls, so it used to roll AND switch the camera.
+        // V (and the Warthog stick button) now come from SubControls.SwitchCamera, see Update().
         toggleAction.AddBinding("<Keyboard>/numpadPeriod");   // Numpad . works even while an XR simulator is running
         toggleAction.AddBinding("<Gamepad>/buttonNorth");
         toggleAction.AddBinding("<XRController>{RightHand}/{SecondaryButton}");   // B on the right Quest controller
@@ -47,13 +49,15 @@ public class SubmarineViewToggle : MonoBehaviour
 
     void Update()
     {
-        if (toggleAction != null && toggleAction.WasPressedThisFrame())
-        {
-            // Ignore the C key while an XR simulator is running (both simulators use C). Numpad . always works.
-            bool fromCKey = Keyboard.current != null && toggleAction.activeControl == Keyboard.current.cKey;
-            if (!(fromCKey && XRSimulatorDetector.IsSimulatorActive))
-                SetView(!outside);
-        }
+        // Switch view when EITHER:
+        //  - the "Switch camera" control from SubControls is pressed (V by default, stick hat H4 push,
+        //    and whatever the pilot rebinds it to in the F10 Controls menu), OR
+        //  - one of this script's extra buttons is pressed (Numpad ., gamepad Y, Quest B).
+        // Using "||" means one press switches the view once, even if both fire in the same frame.
+        bool switchPressed = SubControls.Pressed(SubControls.SwitchCamera);
+        bool extraPressed = toggleAction != null && toggleAction.WasPressedThisFrame();
+        if (switchPressed || extraPressed)
+            SetView(!outside);
     }
 
     /// <summary>

@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.IO;
 using System.Text;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -8,8 +9,10 @@ using UnityEngine.InputSystem.Controls;
 // ------------
 // In-game settings screen for the controls, works in the built .exe (not only in the Editor).
 // Press F10 to open/close. Two tabs:
-//   Bindings      - every sub function with its bindings: Change (then press/move anything on any
-//                   controller), Invert (axes), Clear, Default. Changes are saved to controls.json at once.
+//   Bindings      - a table with ONE ROW PER MOVEMENT (e.g. "Roll: list to port" and "Roll: list to
+//                   starboard" are separate rows) and TWO binding slots per row. Each slot: Change (then
+//                   press/move anything on any controller), Clear. Default resets the row. Lever rows also
+//                   have Invert. Changes are saved to controls_v2.json at once.
 //   Input monitor - every connected device with live values, to see what each button/axis sends.
 // The sub ignores the controls while the menu is open, so rebinding can't fly it by accident.
 //
@@ -25,6 +28,8 @@ public class ControlsMenu : MonoBehaviour
     InputActionRebindingExtensions.RebindingOperation rebind;   // the "press something now" operation
     string rebindLabel;                             // what is being rebound, shown while waiting
     float hintUntil;                                // show the "F10: Controls" hint for a few seconds at start
+    List<string> conflicts = new List<string>();    // overlapping bindings, shown at the top of the Bindings tab
+    static bool unsaved;                            // true = changes made but "Apply changes" not pressed yet
 
     // Creates the menu object by itself when the game starts, so no scene needs editing.
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
@@ -50,7 +55,7 @@ public class ControlsMenu : MonoBehaviour
     void SetOpen(bool value)
     {
         open = value;
-        if (open) SubControls.Map.Disable();        // sub stops reacting while the menu is open
+        if (open) { SubControls.Map.Disable(); conflicts = ControlConflicts.Check(false); }   // sub stops reacting while the menu is open
         else SubControls.Map.Enable();
         Cursor.visible = open || Cursor.visible;
         if (open) Cursor.lockState = CursorLockMode.None;
@@ -66,9 +71,12 @@ public class ControlsMenu : MonoBehaviour
     void OnGUI()
     {
         // Scale everything so it reads the same on a 1080p or 4K screen.
-        float scale = Mathf.Max(1f, Screen.height / 1080f);
+        // The menu is laid out on a virtual 1280 x 720 screen and scaled to fit the real window,
+        // so it looks the same in a small Game view (~1000 px wide) and on a 1920 x 1080 / 4K monitor.
+        float scale = Mathf.Clamp(Mathf.Min(Screen.width / 1280f, Screen.height / 720f), 0.6f, 3f);
         GUI.matrix = Matrix4x4.Scale(new Vector3(scale, scale, 1f));
         float w = Screen.width / scale, h = Screen.height / scale;
+        LayoutColumns(w - 40);                      // fit the table columns into the menu's width
 
         if (!open)
         {
@@ -99,72 +107,147 @@ public class ControlsMenu : MonoBehaviour
         GUILayout.EndArea();
     }
 
+    // Bottom bar: where the file is, Apply / Discard, and reset.
+    // Changes work straight away while playing, but are only written to the file (and so kept for
+    // the next start) when "Apply changes" is pressed.
     void DrawFooter()
     {
+        GUI.enabled = rebind == null;               // no saving halfway through a rebind
+
+        // Line 1: saved/unsaved status on the left, the buttons on the right.
         GUILayout.BeginHorizontal();
-        GUILayout.Label("Saved to: " + SubControls.SavePath);
+        if (unsaved) GUILayout.Label("<color=#FFA040><b>● Unsaved changes</b> - press Apply changes to keep them</color>", Rich());
+        else GUILayout.Label("<color=#4CFF6A>✓ All changes saved</color>", Rich());
         GUILayout.FlexibleSpace();
-        if (GUILayout.Button("Open folder", GUILayout.Width(120)))
-            Application.OpenURL("file:///" + Application.persistentDataPath.Replace('\\', '/'));
-        if (GUILayout.Button("Reset ALL to defaults", GUILayout.Width(180)) && rebind == null)
-            SubControls.ResetAll();
+
+        if (GUILayout.Button("<b>Apply changes</b>", RichButton(), GUILayout.Width(130)))
+        {
+            SubControls.Save();                      // write every changed slot to controls_v2.json
+            unsaved = false;
+        }
+        if (GUILayout.Button("Discard changes", GUILayout.Width(130)))
+        {
+            SubControls.ReloadSaved();               // back to what the file says
+            unsaved = false;
+            conflicts = ControlConflicts.Check(false);
+        }
+        if (GUILayout.Button("Open folder", GUILayout.Width(100)))
+            Application.OpenURL("file:///" + Path.GetDirectoryName(SubControls.SavePath).Replace('\\', '/'));
+        if (GUILayout.Button("Reset ALL to defaults", GUILayout.Width(160)))
+        {
+            SubControls.ResetAll();                  // only kept if Apply changes is pressed afterwards
+            unsaved = true;
+            conflicts = ControlConflicts.Check(false);
+        }
         GUILayout.EndHorizontal();
+
+        // Line 2: where the file is, on ONE line (no word wrap, so it can't grow into a tall column).
+        GUILayout.Label("<size=11><color=#AAAAAA>File: " + SubControls.SavePath.Replace('\\', '/') + "</color></size>", Rich());
+        GUI.enabled = true;
     }
 
     // ---------------------------------------------------------------- Bindings tab
+    // A table: ONE ROW PER MOVEMENT, two binding slots side by side.
+    //   Movement | now | Slot 1 [Change][Clear] | Slot 2 [Change][Clear] | [Default]
+    // Lever rows also get an "Invert" tick per slot (their direction can't be guessed).
+    // Column widths. Name/now/buttons are fixed; the two "what it's bound to" texts share the rest of
+    // the width, so both binding columns (with their buttons) always fit without scrolling sideways.
+    const float NameW = 290, NowW = 45, BtnW = 58, InvW = 56, DefaultW = 64;
+    float SlotTextW = 170;                          // set by LayoutColumns every frame
+    float SlotW => SlotTextW + BtnW * 2 + InvW + 24; // one whole binding column incl. its buttons and gaps
+
+    void LayoutColumns(float width)
+    {
+        // width - name - now - Default - scrollbar - gaps, split over two slots, minus each slot's buttons
+        float perSlot = (width - NameW - NowW - DefaultW - 20f - 30f) / 2f;
+        SlotTextW = Mathf.Max(90f, perSlot - (BtnW * 2 + InvW + 24));
+    }
+
     void DrawBindings()
     {
         GUI.enabled = rebind == null;               // grey everything out while waiting for a press
+
+        // Overlapping bindings (e.g. one key on two rows) are listed at the top in orange.
+        foreach (string c in conflicts)
+            GUILayout.Label("<color=#FFA040>Overlap: " + c + "</color>", Rich());
+
+        // Column headings
+        GUILayout.BeginHorizontal();
+        GUILayout.Label("<b>Movement / function</b>", Rich(), GUILayout.Width(NameW));
+        GUILayout.Label("<b>now</b>", Rich(), GUILayout.Width(NowW));
+        GUILayout.Label("<b>Binding 1</b>", Rich(), GUILayout.Width(SlotW));
+        GUILayout.Label("<b>Binding 2</b>", Rich(), GUILayout.Width(SlotW));
+        GUILayout.EndHorizontal();
+
+        string lastGroup = null;
         foreach (InputAction action in SubControls.Map.actions)
         {
-            GUILayout.Space(6);
-            GUILayout.BeginHorizontal();
-            GUILayout.Label($"<b>{action.name}</b>", Rich(), GUILayout.Width(260));
-            GUILayout.Label("now: " + LiveValue(action), GUILayout.Width(120));
-            GUILayout.EndHorizontal();
-
-            HashSet<int> live = LiveBindings(action);
-            for (int i = 0; i < action.bindings.Count; i++)
+            // Section heading whenever the kind of row changes.
+            string group = SubControls.IsDirectionRow(action.name) ? "Movement (move the stick the way this row should go)"
+                         : SubControls.IsLeverRow(action.name) ? "Propulsion levers and toe brakes (0 = idle .. 1 = full)"
+                         : "Buttons";
+            if (group != lastGroup)
             {
-                InputBinding b = action.bindings[i];
-                if (b.isComposite) continue;        // the "1D axis" header; its two keys are listed below it
-                DrawBindingRow(action, i, b, live.Contains(i));
+                GUILayout.Space(10);
+                GUILayout.Label($"<b><size=15>{group}</size></b>", Rich());
+                lastGroup = group;
             }
+            DrawRow(action);
         }
         GUI.enabled = true;
     }
 
-    void DrawBindingRow(InputAction action, int index, InputBinding b, bool isLive)
+    void DrawRow(InputAction action)
     {
+        HashSet<int> live = LiveBindings(action);
         GUILayout.BeginHorizontal();
-        GUILayout.Space(30);
-        string part = b.isPartOfComposite ? (b.name == "Positive" ? "+ " : "- ") : "";
-        string text = string.IsNullOrEmpty(b.effectivePath) ? "(empty - press Change to add)" : Describe(b.effectivePath);
-        string dot = isLive ? "<color=#4CFF6A>●</color> " : "<color=#777777>○</color> ";
-        GUILayout.Label(dot + part + text, Rich(), GUILayout.Width(430));
+        GUILayout.Label(SubControls.Label(action.name), Rich(), GUILayout.Width(NameW));   // plain-words label, e.g. "Roll port (tilt left)"
+        GUILayout.Label(LiveValue(action), GUILayout.Width(NowW));
 
-        if (GUILayout.Button("Change", GUILayout.Width(80))) StartRebind(action, index);
+        // Both slots of this row, side by side.
+        for (int i = 0; i < action.bindings.Count && i < SubControls.Slots; i++)
+            DrawSlot(action, i, action.bindings[i], live.Contains(i));
 
-        bool canInvert = action.type == InputActionType.Value && !b.isPartOfComposite && !string.IsNullOrEmpty(b.effectivePath);
+        // Default = put BOTH slots of this row back to how SubControls.cs sets them.
+        if (GUILayout.Button("Default", GUILayout.Width(DefaultW)))
+        {
+            for (int i = 0; i < action.bindings.Count; i++) action.RemoveBindingOverride(i);
+            AfterChange();
+        }
+        GUILayout.EndHorizontal();
+    }
+
+    void DrawSlot(InputAction action, int index, InputBinding b, bool isLive)
+    {
+        string text = string.IsNullOrEmpty(b.effectivePath) ? "<color=#777777>(empty)</color>" : Describe(b.effectivePath);
+        string dot = isLive ? "<color=#4CFF6A>●</color> " : "<color=#777777>○</color> ";   // green = that device is plugged in
+        GUILayout.Label(dot + text, Rich(), GUILayout.Width(SlotTextW));
+
+        if (GUILayout.Button("Change", GUILayout.Width(BtnW))) StartRebind(action, index);
+        if (GUILayout.Button("Clear", GUILayout.Width(BtnW)))
+        {
+            // empty path = this slot does nothing (processors cleared too)
+            action.ApplyBindingOverride(index, new InputBinding { overridePath = "", overrideProcessors = "" });
+            AfterChange();
+        }
+
+        // Invert only on lever rows with an axis in the slot. Movement rows find their direction by themselves.
+        bool canInvert = SubControls.IsLeverRow(action.name) && !string.IsNullOrEmpty(b.effectivePath);
         if (canInvert)
         {
             bool inverted = HasInvert(b.effectiveProcessors);
-            if (GUILayout.Toggle(inverted, "Invert", GUILayout.Width(70)) != inverted)
+            if (GUILayout.Toggle(inverted, "Invert", GUILayout.Width(InvW)) != inverted)
                 SetInvert(action, index, !inverted);
         }
-        else GUILayout.Space(74);
+        else GUILayout.Space(InvW + 4);
+        GUILayout.Space(8);
+    }
 
-        if (GUILayout.Button("Clear", GUILayout.Width(60)))
-        {
-            action.ApplyBindingOverride(index, "");   // empty path = this slot does nothing
-            SubControls.Save();
-        }
-        if (GUILayout.Button("Default", GUILayout.Width(70)))
-        {
-            action.RemoveBindingOverride(index);
-            SubControls.Save();
-        }
-        GUILayout.EndHorizontal();
+    // After any change: mark it as not saved yet, and look again for overlapping bindings to show at the top.
+    void AfterChange()
+    {
+        unsaved = true;
+        conflicts = ControlConflicts.Check(false);
     }
 
     // Turns "<Joystick>{WarthogThrottle}/button24" into "Warthog throttle: button24" etc.
@@ -172,8 +255,8 @@ public class ControlsMenu : MonoBehaviour
     {
         string[,] names =
         {
-            { "<Joystick>{" + ControllerTagger.Stick + "}/", "Warthog stick: " },
-            { "<Joystick>{" + ControllerTagger.Throttle + "}/", "Warthog throttle: " },
+            { "<Joystick>{" + ControllerTagger.Stick + "}/", "Stick: " },           // Warthog stick (short, to fit the column)
+            { "<Joystick>{" + ControllerTagger.Throttle + "}/", "Throttle: " },     // Warthog throttle
             { "<Joystick>{" + ControllerTagger.Rudder + "}/", "Pedals: " },
             { "<Keyboard>/", "Key: " },
         };
@@ -220,17 +303,17 @@ public class ControlsMenu : MonoBehaviour
             overrideInteractions = b.overrideInteractions,
             overrideProcessors = string.Join(",", kept),   // "" = no processors at all
         });
-        SubControls.Save();
+        unsaved = true;                                  // saved when "Apply changes" is pressed
     }
 
     // ---------------------------------------------------------------- rebinding
     void StartRebind(InputAction action, int index)
     {
-        InputBinding b = action.bindings[index];
-        rebindLabel = action.name + (b.isPartOfComposite ? (b.name == "Positive" ? " (+)" : " (-)") : "");
+        rebindLabel = $"{SubControls.Label(action.name)} (binding {index + 1})";
 
         rebind = action.PerformInteractiveRebinding(index)
-            .WithExpectedControlType(action.type == InputActionType.Value && !b.isPartOfComposite ? "Axis" : "Button")
+            // Movement and lever rows take a key, a button OR an axis; button rows take buttons only.
+            .WithExpectedControlType(action.type == InputActionType.Value ? "Axis" : "Button")
             .WithControlsExcluding("<Mouse>")              // mouse moves constantly
             .WithControlsExcluding("<Pointer>")
             .WithControlsExcluding("<XRHMD>")              // the headset moves constantly
@@ -253,14 +336,28 @@ public class ControlsMenu : MonoBehaviour
             string inside = control.path.Substring(control.device.path.Length + 1);   // "/Device/stick/x" -> "stick/x"
             path = "<Joystick>{" + tag + "}/" + inside;
         }
-        action.ApplyBindingOverride(index, path);
+
+        // Which processors the new binding gets:
+        string processors = "";                                        // a key or button: none needed
+        bool isAxis = control is AxisControl && !(control is ButtonControl);   // (a button is also an AxisControl)
+        if (isAxis && SubControls.IsDirectionRow(action.name))
+        {
+            // Movement row + analog axis: the pilot just moved it the way this row should go.
+            // If that was the axis' negative side, flip it, so this row reads 0..1 in that direction.
+            float movedTo = ((AxisControl)control).ReadValue();
+            processors = SubControls.HalfAxisProcessors(movedTo < 0f);
+        }
+        else if (isAxis && SubControls.IsLeverRow(action.name))
+            processors = action.bindings[index].effectiveProcessors ?? "";   // lever: keep its Invert setting
+
+        action.ApplyBindingOverride(index, new InputBinding { overridePath = path, overrideProcessors = processors });
     }
 
     void FinishRebind()
     {
         rebind?.Dispose();
         rebind = null;
-        SubControls.Save();
+        AfterChange();
     }
 
     // ---------------------------------------------------------------- Input monitor tab
@@ -299,10 +396,15 @@ public class ControlsMenu : MonoBehaviour
         }
     }
 
-    static GUIStyle rich;
+    static GUIStyle rich, richButton;
+    static GUIStyle RichButton()
+    {
+        if (richButton == null) richButton = new GUIStyle(GUI.skin.button) { richText = true };
+        return richButton;
+    }
     static GUIStyle Rich()
     {
-        if (rich == null) rich = new GUIStyle(GUI.skin.label) { richText = true, wordWrap = true };
+        if (rich == null) rich = new GUIStyle(GUI.skin.label) { richText = true, wordWrap = false, clipping = TextClipping.Clip };   // one line per label: long text is cut, never wrapped
         return rich;
     }
 }

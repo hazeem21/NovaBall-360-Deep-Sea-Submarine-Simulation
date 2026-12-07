@@ -82,6 +82,9 @@ public class SubmarineSonar : MonoBehaviour
     AudioSource audioSource, echoSource;
     SubmarineController submarine;
     InputAction pingAction;
+    [Tooltip("ON: the ping button comes from the F10 controls list (SubControls 'Sonar ping': Tab and the Warthog " +
+             "trigger by default, rebindable). OFF: the old hard-coded Tab and any joystick's trigger.")]
+    [SerializeField] bool useSubControls = true;
 
     Vector3 pingForward = Vector3.forward;
     static readonly int ForwardId = Shader.PropertyToID("_SonarForward");
@@ -110,12 +113,17 @@ public class SubmarineSonar : MonoBehaviour
         }
 
         pingAction = new InputAction("Sonar Ping", InputActionType.Button);
-        pingAction.AddBinding("<Keyboard>/tab");
+        if (!useSubControls) pingAction.AddBinding("<Keyboard>/tab");   // Tab now comes from SubControls
         pingAction.AddBinding("<Keyboard>/p");
         pingAction.AddBinding("<Gamepad>/buttonEast");
         pingAction.AddBinding("<XRController>{LeftHand}/{TriggerButton}");
-        pingAction.AddBinding("<HID::Logitech Logitech Extreme 3D>/trigger");   // flight joystick trigger
-        pingAction.AddBinding("<Joystick>/trigger");
+        if (!useSubControls)
+        {
+            // Old: ANY joystick's trigger. With SubControls the Warthog trigger is in the controls list instead,
+            // so it isn't read twice.
+            pingAction.AddBinding("<HID::Logitech Logitech Extreme 3D>/trigger");   // flight joystick trigger
+            pingAction.AddBinding("<Joystick>/trigger");
+        }
         pingAction.Enable();
 
         Debug.Log($"[SubmarineSonar] Ready ({waveMode}). Ping: Tab or P | gamepad B | Quest left trigger. " +
@@ -185,7 +193,9 @@ public class SubmarineSonar : MonoBehaviour
             if (pingTimer >= pingInterval) Ping();
         }
 
-        if (pingAction != null && pingAction.WasPressedThisFrame())
+        bool pingPressed = pingAction != null && pingAction.WasPressedThisFrame();          // P, gamepad B, Quest trigger
+        if (useSubControls) pingPressed |= SubControls.Pressed(SubControls.SonarPing);     // Tab / Warthog trigger / F10 rebind
+        if (pingPressed)
             Ping();
 
         AnimateWave();

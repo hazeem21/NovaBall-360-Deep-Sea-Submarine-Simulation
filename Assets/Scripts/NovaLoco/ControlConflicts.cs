@@ -27,12 +27,16 @@ public static class ControlConflicts
                 if (string.IsNullOrEmpty(path)) continue;
 
                 if (System.Array.IndexOf(Reserved, path) >= 0)
-                    found.Add($"'{action.name}' uses {path}, which the Controls menu needs.");
+                    found.Add($"'{SubControls.Label(action.name)}' uses {path}, which the Controls menu needs.");
 
                 if (owner.TryGetValue(path, out string other))
                 {
-                    if (other != action.name)
-                        found.Add($"{path} is bound to both '{other}' and '{action.name}'.");
+                    // The two rows of one movement (e.g. Roll port + Roll starboard) share the same stick
+                    // axis on purpose, each using its own half, so that is not an overlap.
+                    string m = SubControls.MovementOf(action.name);
+                    bool sameMovement = m != null && m == SubControls.MovementOf(other);
+                    if (other != action.name && !sameMovement)
+                        found.Add($"{path} is bound to both '{SubControls.Label(other)}' and '{SubControls.Label(action.name)}'.");
                 }
                 else owner[path] = action.name;
             }

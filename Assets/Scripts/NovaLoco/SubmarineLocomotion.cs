@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Reflection;
 using UnityEngine;
 
@@ -40,9 +41,12 @@ public class SubmarineLocomotion : MonoBehaviour
     [SerializeField] float ballastResponseTime = 1.5f;
 
     [Header("Side thrusters (sway)")]
-    [SerializeField] float swayTopSpeed = 2f;
-    [SerializeField] float swayAcceleration = 1.2f;
-    [SerializeField] float swayResponseTime = 0.4f;
+    // Was 2 m/s and 1.2 m/s^2: far too slow to notice in the scaled-up world (zem, 2026-12-07).
+    [Tooltip("Top sliding speed (Q/E), m/s.")]
+    [SerializeField] float swayTopSpeed = 5f;
+    [Tooltip("How fast sliding builds up, m/s^2.")]
+    [SerializeField] float swayAcceleration = 3f;
+    [SerializeField] float swayResponseTime = 0.3f;
 
     [Header("Steering (deg/s at full control)")]
     [SerializeField] float maxYawRate = 40f;
@@ -58,6 +62,41 @@ public class SubmarineLocomotion : MonoBehaviour
     [SerializeField] float fullAuthoritySpeed = 4f;
     [Tooltip("How hard the gyro stabiliser pulls back to level while Level is held.")]
     [SerializeField] float levelGain = 3f;
+    [Tooltip("ON = turn the sub every rendered frame (smooth). OFF = let the NOVA Rotator turn it 50 times a second " +
+             "in FixedUpdate, which looks jerky because the sub MOVES every frame but TURNS only 50x a second.")]
+    [SerializeField] bool smoothRotation = true;
+
+    // ---------------------------------------------------------------- SPEED FOR THE SCALED WORLD
+    // The seabed world is 7x bigger than its original design (trench floor ~3,900 m down), so the
+    // speeds above, which are real-submarine numbers, felt painfully slow. These multipliers are applied
+    // ON TOP of the values above at runtime. They are NEW fields, so they take effect even though the
+    // scene still has the old numbers saved for the fields above: no retyping in the Inspector needed.
+    // 1 = the original real-sub numbers. The sub keeps its weight (it still speeds up and coasts).
+    [Header("Speed for the scaled world (multipliers, 1 = real sub)")]
+    [Tooltip("Forward / back: top speed AND acceleration. 2.5 = cruise 25 m/s, flank ~40 m/s.")]
+    [SerializeField] float surgeSpeedScale = 2.5f;
+    [Tooltip("Dive / rise: top speed AND acceleration. 5 = 15 m/s: ~4.4 min from the surface to the trench floor (~2.7 min holding Flank).")]
+    [SerializeField] float heaveSpeedScale = 5f;
+    [Tooltip("Sideways slide: top speed AND acceleration. 3 = about 6 m/s with the scene's old values.")]
+    [SerializeField] float swaySpeedScale = 3f;
+    [Tooltip("Turn rates (yaw, pitch, roll).")]
+    [SerializeField] float turnRateScale = 1.3f;
+    [Tooltip("Multiplies every 'response time' (spool, ballast, side thrusters, rudder...). Below 1 = reacts sooner.")]
+    [SerializeField] float responseTimeScale = 0.6f;
+    [Tooltip("Flank (Shift / boost) also speeds up dive / rise, not only forward.")]
+    [SerializeField] bool flankBoostsHeave = true;
+
+    // The numbers actually used while driving = Inspector value x multiplier.
+    float CruiseTop => cruiseTopSpeed * surgeSpeedScale;
+    float LaunchAccel => launchAcceleration * surgeSpeedScale;
+    float HeaveTop => heaveTopSpeed * heaveSpeedScale;
+    float HeaveAccel => heaveAcceleration * heaveSpeedScale;
+    float SwayTop => swayTopSpeed * swaySpeedScale;
+    float SwayAccel => swayAcceleration * swaySpeedScale;
+    float YawRate => maxYawRate * turnRateScale;
+    float PitchRate => maxPitchRate * turnRateScale;
+    float RollRate => maxRollRate * turnRateScale;
+    float Resp(float t) => t * responseTimeScale;
 
     [Header("Attitude reaction (feel)")]
     [Tooltip("Bow-up angle at full launch acceleration. Braking dips the bow by the same logic.")]
@@ -134,6 +173,11 @@ public class SubmarineLocomotion : MonoBehaviour
 
     readonly RaycastHit[] hitBuffer = new RaycastHit[8];
 
+    // Where Move() left the sub last frame. If something else moved it back (e.g. the surface limit in
+    // SubmarineController.LateUpdate), the sub was BLOCKED and its stored speed in that direction is dropped.
+    Vector3 positionAfterMove;
+    bool hasMoved;
+
     void Awake()
     {
         rotator = GetComponent<Rotator>();
@@ -154,6 +198,17 @@ public class SubmarineLocomotion : MonoBehaviour
         float dt = Mathf.Min(Time.deltaTime, 0.05f);
         if (dt <= 0f) return;
 
+        // ---------------- 0. WAS IT BLOCKED? ----------------
+        // Before: pushing up against the surface (or down into the seabed) kept building speed that went
+        // nowhere. Then pressing the other way first had to cancel ~15 m/s of "ghost" speed: the sub seemed
+        // stuck for seconds. Now that speed is thrown away the moment the sub is held back.
+        if (hasMoved)
+        {
+            float pushedY = transform.position.y - positionAfterMove.y;
+            if (pushedY < -0.001f && currentWorldHeave > 0f) currentWorldHeave = 0f;   // held down (surface limit)
+            if (pushedY > 0.001f && currentWorldHeave < 0f) currentWorldHeave = 0f;    // held up
+        }
+
         // ---------------- 1. PILOT ----------------
         float throttle = SubControls.Surge();
         float rudder = SubControls.Axis(SubControls.Yaw);
@@ -163,40 +218,60 @@ public class SubmarineLocomotion : MonoBehaviour
         float swayIn = SubControls.Axis(SubControls.Sway);
         bool flank = SubControls.Held(SubControls.Boost);
 
-        // All stop = full astern (or ahead) on the propeller until the boat is nearly still. It is not instant.
+        // All stop = a ONE-SHOT brake: every thruster pushes against the current movement until the sub is
+        // nearly still. It is not instant.
+        // Before: it only braked forward/back and waited for ALL speed to die, but up/down and sideways speed
+        // only fade by drag, which is very weak when slow, so it could take minutes. Meanwhile every key was
+        // ignored, so the sub seemed to "keep stopping". Now it brakes every direction, and touching ANY
+        // movement control cancels it straight away, so you can always drive off again.
         if (SubControls.Pressed(SubControls.AllStop)) allStop = true;
         if (allStop)
         {
-            throttle = Mathf.Abs(currentLocalVel.z) > 0.05f ? -Mathf.Sign(currentLocalVel.z) : 0f;
-            rudder = pitchIn = rollIn = heaveIn = swayIn = 0f;
-            flank = false;
-            if (SpeedMetersPerSecond < 0.2f) allStop = false;
+            bool pilotWantsToMove = Mathf.Abs(throttle) > 0.1f || Mathf.Abs(rudder) > 0.1f || Mathf.Abs(pitchIn) > 0.1f
+                                 || Mathf.Abs(rollIn) > 0.1f || Mathf.Abs(heaveIn) > 0.1f || Mathf.Abs(swayIn) > 0.1f;
+            if (pilotWantsToMove && !SubControls.Pressed(SubControls.AllStop)) allStop = false;   // you take over
+            else
+            {
+                throttle = Brake(currentLocalVel.z);     // propeller against forward/back speed
+                heaveIn = Brake(currentWorldHeave);      // ballast against up/down speed
+                swayIn = Brake(currentLocalVel.x);       // side thrusters against sliding
+                rudder = pitchIn = rollIn = 0f;
+                flank = false;
+                if (SpeedMetersPerSecond < 0.3f)         // nearly still: finish the stop and clear what's left
+                {
+                    allStop = false;
+                    currentLocalVel = Vector3.zero;
+                    currentWorldHeave = 0f;
+                    propLevel = ballastLevel = swayLevel = 0f;
+                }
+            }
         }
 
         // ---------------- 2. LINEAR: thrust vs drag ----------------
         float thrustCmd = throttle * (flank && throttle > 0f ? flankThrustMultiplier : 1f);
-        propLevel = Smooth(propLevel, thrustCmd, propSpoolTime, dt);
+        propLevel = Smooth(propLevel, thrustCmd, Resp(propSpoolTime), dt);
         float thrust = propLevel >= 0f ? propLevel : propLevel * asternThrustFraction;
 
         float prevSurge = currentLocalVel.z;
-        currentLocalVel.z = Drive(prevSurge, thrust, launchAcceleration, cruiseTopSpeed, dt);
+        currentLocalVel.z = Drive(prevSurge, thrust, LaunchAccel, CruiseTop, dt);
         surgeAccel = Smooth(surgeAccel, (currentLocalVel.z - prevSurge) / dt, 0.15f, dt);
 
-        swayLevel = Smooth(swayLevel, swayIn, swayResponseTime, dt);
-        currentLocalVel.x = Drive(currentLocalVel.x, swayLevel, swayAcceleration, swayTopSpeed, dt);
+        swayLevel = Smooth(swayLevel, swayIn, Resp(swayResponseTime), dt);
+        currentLocalVel.x = Drive(currentLocalVel.x, swayLevel, SwayAccel, SwayTop, dt);
 
-        ballastLevel = Smooth(ballastLevel, heaveIn, ballastResponseTime, dt);
-        currentWorldHeave = Drive(currentWorldHeave, ballastLevel, heaveAcceleration, heaveTopSpeed, dt);
+        ballastLevel = Smooth(ballastLevel, heaveIn, Resp(ballastResponseTime), dt);
+        float heaveCmd = ballastLevel * (flank && flankBoostsHeave ? flankThrustMultiplier : 1f);   // Flank: ~1.6x dive/rise speed
+        currentWorldHeave = Drive(currentWorldHeave, heaveCmd, HeaveAccel, HeaveTop, dt);
 
         // ---------------- 3. ANGULAR ----------------
         // Rudder and planes need water flowing past them; astern flow is less effective.
-        float flow = Mathf.Clamp01(Mathf.Abs(currentLocalVel.z) / fullAuthoritySpeed);
+        float flow = Mathf.Clamp01(Mathf.Abs(currentLocalVel.z) / (fullAuthoritySpeed * surgeSpeedScale));
         float authority = Mathf.Lerp(lowSpeedAuthority, 1f, flow);
         if (currentLocalVel.z < -0.1f) authority *= 0.6f;
 
-        float targetYaw = rudder * maxYawRate * authority;
-        float targetPitch = pitchIn * maxPitchRate * authority;
-        float targetRoll = rollIn * maxRollRate;
+        float targetYaw = rudder * YawRate * authority;
+        float targetPitch = pitchIn * PitchRate * authority;
+        float targetRoll = rollIn * RollRate;
 
         if (SubControls.Held(SubControls.Level) || allStop)
         {
@@ -204,21 +279,21 @@ public class SubmarineLocomotion : MonoBehaviour
             // Remove the virtual wheelie / bank so the stabiliser levels the real hull, not the visual tilt.
             float pitchBase = Mathf.DeltaAngle(0f, euler.x) - pitchOffset;
             float rollBase = Mathf.DeltaAngle(0f, euler.z) - rollOffset;
-            targetPitch = Mathf.Clamp(-pitchBase * levelGain, -maxPitchRate, maxPitchRate);
-            targetRoll = Mathf.Clamp(-rollBase * levelGain, -maxRollRate, maxRollRate);
+            targetPitch = Mathf.Clamp(-pitchBase * levelGain, -PitchRate, PitchRate);
+            targetRoll = Mathf.Clamp(-rollBase * levelGain, -RollRate, RollRate);
         }
 
-        currentYawVel = Smooth(currentYawVel, targetYaw, yawResponseTime, dt);
-        currentPitchVel = Smooth(currentPitchVel, targetPitch, pitchResponseTime, dt);
-        currentRollVel = Smooth(currentRollVel, targetRoll, rollResponseTime, dt);
+        currentYawVel = Smooth(currentYawVel, targetYaw, Resp(yawResponseTime), dt);
+        currentPitchVel = Smooth(currentPitchVel, targetPitch, Resp(pitchResponseTime), dt);
+        currentRollVel = Smooth(currentRollVel, targetRoll, Resp(rollResponseTime), dt);
 
         // ---------------- 4. ATTITUDE REACTION ----------------
         // Accelerating lifts the bow (negative = nose up in the Rotator's convention), braking dips it.
-        float accelNorm = Mathf.Clamp(surgeAccel / launchAcceleration, -1.5f, 1.5f);
+        float accelNorm = Mathf.Clamp(surgeAccel / LaunchAccel, -1.5f, 1.5f);
         float wheelieTarget = -accelNorm * maxWheelieAngle * (invertWheelie ? -1f : 1f);
         SpringStep(ref pitchOffset, ref pitchOffsetVel, wheelieTarget, wheelieFrequency, wheelieDamping, dt);
 
-        float yawNorm = maxYawRate > 0.01f ? currentYawVel / maxYawRate : 0f;
+        float yawNorm = YawRate > 0.01f ? currentYawVel / YawRate : 0f;
         float bankTarget = -yawNorm * flow * maxTurnBank + propTorqueRoll * Mathf.Clamp(propLevel, -1f, 1f);
         SpringStep(ref rollOffset, ref rollOffsetVel, bankTarget, bankFrequency, bankDamping, dt);
 
@@ -228,9 +303,20 @@ public class SubmarineLocomotion : MonoBehaviour
 
         // ---------------- 6. WRITE TO ROTATOR ----------------
         // The Rotator integrates these as deg/s. The offset velocities integrate to the virtual angles above.
-        pitchField?.SetValue(rotator, currentPitchVel + pitchOffsetVel + vib.x);
-        yawField?.SetValue(rotator, currentYawVel + vib.y);
-        rollField?.SetValue(rotator, currentRollVel + rollOffsetVel + vib.z);
+        float pitchRate = currentPitchVel + pitchOffsetVel + vib.x;   // deg/s
+        float yawRate = currentYawVel + vib.y;
+        float rollRate = currentRollVel + rollOffsetVel + vib.z;
+        if (smoothRotation)
+        {
+            // Turn here, every frame, with exactly the Rotator's own maths (Rotate in local space, deg/s * time).
+            // The Rotator is told to stand still so the sub isn't turned twice. The NOVA ball still gets the
+            // rotation, because NovaController reads the Rigidbody's rotation after each physics step.
+            transform.Rotate(pitchRate * dt, yawRate * dt, rollRate * dt, Space.Self);
+            pitchRate = yawRate = rollRate = 0f;
+        }
+        pitchField?.SetValue(rotator, pitchRate);
+        yawField?.SetValue(rotator, yawRate);
+        rollField?.SetValue(rotator, rollRate);
 
         // ---------------- 7. MOVE ----------------
         Move(dt);
@@ -243,6 +329,9 @@ public class SubmarineLocomotion : MonoBehaviour
         float k = accel / (topSpeed * topSpeed);
         return v + (accel * command - k * v * Mathf.Abs(v)) * dt;
     }
+
+    // Full control against a speed (proportional when slow, so it doesn't overshoot and wobble).
+    static float Brake(float speed) => -Mathf.Clamp(speed, -1f, 1f);
 
     static float Smooth(float current, float target, float tau, float dt)
     {
@@ -264,13 +353,13 @@ public class SubmarineLocomotion : MonoBehaviour
     Vector3 ComputeVibration(float dt)
     {
         float speed = SpeedMetersPerSecond;
-        float speedFrac = speed / cruiseTopSpeed;                                   // 1 = cruise, 1.6 = flank
+        float speedFrac = speed / CruiseTop;                                         // 1 = cruise, 1.6 = flank
         float rpm = Mathf.Clamp01(Mathf.Sqrt(Mathf.Abs(propLevel) / flankThrustMultiplier));
 
         // Cavitation: needs high speed AND high thrust; water pressure at depth pushes the onset speed up.
         float depth = Mathf.Max(0f, waterSurfaceY - transform.position.y);
-        float onset = cavitationOnsetSpeed * (1f + depth / Mathf.Max(1f, cavitationDepthScale));
-        float cav = Mathf.SmoothStep(0f, 1f, (speed - onset) / Mathf.Max(0.01f, cavitationRamp));
+        float onset = cavitationOnsetSpeed * surgeSpeedScale * (1f + depth / Mathf.Max(1f, cavitationDepthScale));
+        float cav = Mathf.SmoothStep(0f, 1f, (speed - onset) / Mathf.Max(0.01f, cavitationRamp * surgeSpeedScale));
         cav *= Mathf.Clamp01(Mathf.Abs(propLevel));
 
         // Phase accumulators keep the pitch of each tone smooth while the speed changes.
@@ -299,6 +388,44 @@ public class SubmarineLocomotion : MonoBehaviour
     float N(float offset, float t) => (Mathf.PerlinNoise(noiseSeed + offset, t) - 0.5f) * 2f;
 
     // ================================================================== movement + collisions
+    SphereCollider hullProbe;            // an invisible sphere the size of the hull, only used to measure overlaps
+    readonly HashSet<Collider> warnedStuckIn = new HashSet<Collider>();
+
+    // The hull is inside collider c: move it straight out by the overlap amount (Unity measures it for us).
+    void PushOutOf(Collider c)
+    {
+        if (hullProbe == null)
+        {
+            // Disabled collider: it takes no part in physics or triggers, but ComputePenetration can still use it.
+            hullProbe = gameObject.AddComponent<SphereCollider>();
+            hullProbe.radius = hullRadius / Mathf.Max(0.0001f, transform.lossyScale.x);
+            hullProbe.isTrigger = true;
+            hullProbe.enabled = false;
+        }
+        if (Physics.ComputePenetration(hullProbe, transform.position, transform.rotation,
+                                       c, c.transform.position, c.transform.rotation, out Vector3 outDir, out float depth))
+        {
+            transform.position += outDir * (depth + 0.01f);
+            DropSpeedInto(outDir);       // and stop pushing back in
+            if (warnedStuckIn.Add(c))
+                Debug.LogWarning($"[SubmarineLocomotion] Hull was inside '{c.name}', pushed it out by {depth:0.00} m.");
+        }
+    }
+
+    // Throws away the part of the stored speed that pushes into a surface with this normal.
+    // (Before, only the move was slid along the rock; the speed itself kept growing into it.)
+    void DropSpeedInto(Vector3 normal)
+    {
+        // Up/down: floor below (normal points up) and we're diving, or ceiling above and we're rising.
+        if (normal.y > 0.3f && currentWorldHeave < 0f) currentWorldHeave *= 1f - normal.y;
+        if (normal.y < -0.3f && currentWorldHeave > 0f) currentWorldHeave *= 1f + normal.y;
+
+        // Forward/back and sideways, in the sub's own frame.
+        Vector3 n = Quaternion.Inverse(MovementFrame()) * normal;
+        if (currentLocalVel.z * n.z < 0f) currentLocalVel.z *= 1f - Mathf.Abs(n.z);
+        if (currentLocalVel.x * n.x < 0f) currentLocalVel.x *= 1f - Mathf.Abs(n.x);
+    }
+
     void Move(float dt)
     {
         impactKnockbackVel *= Mathf.Exp(-3.5f * dt);
@@ -322,21 +449,36 @@ public class SubmarineLocomotion : MonoBehaviour
                 if (ownBody != null && c.attachedRigidbody == ownBody) continue;          // ...or the rig's other colliders
                 if (MarineCreature.IsCreature(c)) continue;                              // fish are pushed aside, not walls
                 if (hitBuffer[i].rigidbody != null && !hitBuffer[i].rigidbody.isKinematic) continue;   // swimming animals with own physics
+
+                // THE "CAN'T MOVE AFTER DIVING" BUG:
+                // A hit at distance 0 means the hull is ALREADY INSIDE that collider (e.g. it slid a little into
+                // the seabed, or the Abyssal Garden built a rock chunk around it). Unity then gives no real
+                // surface normal, and the old code used "the way you're trying to go" as the wall. So EVERY
+                // direction you pressed counted as "into the wall" and the move was cancelled: the sub froze.
+                // Now: such hits don't block. Instead the hull is pushed back out of the rock (below).
+                if (hitBuffer[i].distance <= 0f)
+                {
+                    PushOutOf(c);
+                    continue;
+                }
                 if (hitBuffer[i].distance < bestDist) { bestDist = hitBuffer[i].distance; best = i; }
             }
 
             if (best >= 0)
             {
                 RaycastHit hit = hitBuffer[best];
-                Vector3 normal = hit.distance > 0f ? hit.normal : -dir;
-                Vector3 point = hit.distance > 0f ? hit.point : transform.position + dir * hullRadius;
+                Vector3 normal = hit.normal;     // (hits at distance 0 are handled above, so this is a real surface)
+                Vector3 point = hit.point;
                 float into = -Vector3.Dot(vel, normal);
                 if (into > minImpactSpeed) HandleHullImpact(point, normal, into);   // gentle scraping just slides
                 move = Vector3.ProjectOnPlane(move, normal);
+                DropSpeedInto(normal);   // stop pushing into the rock, so going the other way works at once
             }
         }
 
         transform.position += move;
+        positionAfterMove = transform.position;
+        hasMoved = true;
     }
 
     bool InLayerMask(GameObject go) => (collisionLayers.value & (1 << go.layer)) != 0;
