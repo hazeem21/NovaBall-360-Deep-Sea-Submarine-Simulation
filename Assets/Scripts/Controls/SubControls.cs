@@ -15,26 +15,27 @@ using UnityEngine.InputSystem.Controls;
 public static class SubControls
 {
     // ---- Action names (shown in the Controls menu, also used as keys in controls.json) ----
-    // Axes (-1..1)
-    public const string ForwardBack = "Forward / back";
-    public const string Yaw = "Turn left / right";
-    public const string Pitch = "Pitch nose up / down";
-    public const string Roll = "Roll left / right";
-    public const string Heave = "Up / down";
-    public const string Sway = "Sideways left / right";
-    // Levers (0..1: idle .. full)
-    public const string LeftLever = "Throttle lever (left)";
-    public const string RightLever = "Throttle lever (right)";
-    public const string LeftBrake = "Brake / reverse (left toe)";
-    public const string RightBrake = "Brake / reverse (right toe)";
+    // Linear movements (-1..1)
+    public const string ForwardBack = "Surge (main propeller): astern / ahead";
+    public const string Heave = "Heave (ballast tanks): dive / rise";
+    public const string Sway = "Sway (side thrusters): port / starboard";
+    // Rotational movements (-1..1)
+    public const string Yaw = "Yaw (rudder): turn to port / starboard";
+    public const string Pitch = "Pitch (hydroplanes): bow up / bow down";
+    public const string Roll = "Roll (trim tanks): list to port / starboard";
+    // Propulsion levers (0..1: idle .. full)
+    public const string LeftLever = "Propeller throttle (port)";
+    public const string RightLever = "Propeller throttle (starboard)";
+    public const string LeftBrake = "Astern / braking (port pedal)";
+    public const string RightBrake = "Astern / braking (starboard pedal)";
     // Buttons
-    public const string Reverse = "Reverse gear (hold)";
-    public const string Boost = "Boost (hold)";
-    public const string Level = "Level out (hold)";
+    public const string Reverse = "Astern gear (hold)";
+    public const string Boost = "Flank speed (hold)";
+    public const string Level = "Level out / even keel (hold)";
     public const string AllStop = "All stop";
-    public const string LightsToggle = "Lights (press to toggle)";
-    public const string LightsSwitch = "Lights (on/off switch)";
-    public const string SonarPing = "Sonar ping";
+    public const string LightsToggle = "Headlights (press to toggle)";
+    public const string LightsSwitch = "Headlights (on/off switch)";
+    public const string SonarPing = "Active sonar ping";
     public const string SwitchCamera = "Switch camera";
 
     // Short-cuts for the device part of a path. "{...}" = only the device with that label (see ControllerTagger).
@@ -77,12 +78,12 @@ public static class SubControls
         a.AddBinding(S + "hat/x");                              // stick H1 hat left/right (backup)
         Spare(a);
 
-        a = AxisAction(Pitch);                                        // +1 = Down arrow, as in SubmarineLocomotion
+        a = AxisAction(Pitch);                                        // +1 = Down arrow
         Keys(a, "<Keyboard>/upArrow", "<Keyboard>/downArrow");
         a.AddBinding(S + "stick/y").WithProcessors("invert," + DZ);   // push stick forward = same as Up arrow
         Spare(a);
 
-        a = AxisAction(Roll);                                         // +1 = Z, -1 = C, as in SubmarineLocomotion
+        a = AxisAction(Roll);                                         // +1 = Z, -1 = C
         Keys(a, "<Keyboard>/c", "<Keyboard>/z");
         a.AddBinding(S + "stick/x").WithProcessors("invert," + DZ);   // stick right = same as C
         Spare(a);

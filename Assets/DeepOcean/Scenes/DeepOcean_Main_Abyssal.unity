@@ -181,7 +181,7 @@ MonoBehaviour:
   fleeSpeedMultiplier: 2.5
   fishCount: 0
   topY: -2
-  bottomY: -434
+  bottomY: -777
   goal: {x: 0, y: 0, z: 0}
   routePointsLeft: 0
   scaredOfSubmarine: 0
@@ -520,7 +520,7 @@ MonoBehaviour:
   fleeSpeedMultiplier: 2.5
   fishCount: 0
   topY: -2
-  bottomY: -434
+  bottomY: -325.5
   goal: {x: 0, y: 0, z: 0}
   routePointsLeft: 0
   scaredOfSubmarine: 0
@@ -665,7 +665,7 @@ MonoBehaviour:
   fleeSpeedMultiplier: 2.5
   fishCount: 0
   topY: -2
-  bottomY: -434
+  bottomY: -130.2
   goal: {x: 0, y: 0, z: 0}
   routePointsLeft: 0
   scaredOfSubmarine: 0
@@ -1459,7 +1459,7 @@ MonoBehaviour:
   fleeSpeedMultiplier: 2.5
   fishCount: 0
   topY: -2
-  bottomY: -434
+  bottomY: -130.2
   goal: {x: 0, y: 0, z: 0}
   routePointsLeft: 0
   scaredOfSubmarine: 0
@@ -2181,7 +2181,7 @@ MonoBehaviour:
   fleeSpeedMultiplier: 2.5
   fishCount: 0
   topY: -2
-  bottomY: -434
+  bottomY: -605.5
   goal: {x: 0, y: 0, z: 0}
   routePointsLeft: 0
   scaredOfSubmarine: 0
@@ -2276,8 +2276,8 @@ MonoBehaviour:
   calmDistanceMultiplier: 1.6
   fleeSpeedMultiplier: 2.5
   fishCount: 0
-  topY: -2
-  bottomY: -434
+  topY: -434
+  bottomY: -1283.3333
   goal: {x: 0, y: 0, z: 0}
   routePointsLeft: 0
   scaredOfSubmarine: 0
@@ -2812,7 +2812,7 @@ MonoBehaviour:
   fleeSpeedMultiplier: 2.5
   fishCount: 0
   topY: -2
-  bottomY: -434
+  bottomY: -130.2
   goal: {x: 0, y: 0, z: 0}
   routePointsLeft: 0
   scaredOfSubmarine: 0
@@ -3035,7 +3035,7 @@ MonoBehaviour:
   fleeSpeedMultiplier: 2.5
   fishCount: 0
   topY: -2
-  bottomY: -434
+  bottomY: -777
   goal: {x: 0, y: 0, z: 0}
   routePointsLeft: 0
   scaredOfSubmarine: 0
@@ -4137,7 +4137,7 @@ MonoBehaviour:
   fleeSpeedMultiplier: 2.5
   fishCount: 0
   topY: -2
-  bottomY: -434
+  bottomY: -108.5
   goal: {x: 0, y: 0, z: 0}
   routePointsLeft: 0
   scaredOfSubmarine: 0
@@ -4516,7 +4516,7 @@ MonoBehaviour:
   fleeSpeedMultiplier: 2.5
   fishCount: 0
   topY: -2
-  bottomY: -434
+  bottomY: -130.2
   goal: {x: 0, y: 0, z: 0}
   routePointsLeft: 0
   scaredOfSubmarine: 0
@@ -6049,8 +6049,8 @@ MonoBehaviour:
   calmDistanceMultiplier: 1.6
   fleeSpeedMultiplier: 2.5
   fishCount: 0
-  topY: -2
-  bottomY: -434
+  topY: -151.9
+  bottomY: -1120
   goal: {x: 0, y: 0, z: 0}
   routePointsLeft: 0
   scaredOfSubmarine: 0
@@ -6832,7 +6832,7 @@ MonoBehaviour:
   fleeSpeedMultiplier: 2.5
   fishCount: 0
   topY: -2
-  bottomY: -434
+  bottomY: -691.25
   goal: {x: 0, y: 0, z: 0}
   routePointsLeft: 0
   scaredOfSubmarine: 0
@@ -6977,7 +6977,7 @@ MonoBehaviour:
   fleeSpeedMultiplier: 2.5
   fishCount: 0
   topY: -2
-  bottomY: -434
+  bottomY: -605.5
   goal: {x: 0, y: 0, z: 0}
   routePointsLeft: 0
   scaredOfSubmarine: 0
@@ -7892,7 +7892,7 @@ MonoBehaviour:
   fleeSpeedMultiplier: 2.5
   fishCount: 0
   topY: -2
-  bottomY: -434
+  bottomY: -476.875
   goal: {x: 0, y: 0, z: 0}
   routePointsLeft: 0
   scaredOfSubmarine: 0
@@ -8192,8 +8192,8 @@ MonoBehaviour:
   calmDistanceMultiplier: 1.6
   fleeSpeedMultiplier: 2.5
   fishCount: 0
-  topY: -2
-  bottomY: -434
+  topY: -1120
+  bottomY: -2311.75
   goal: {x: 0, y: 0, z: 0}
   routePointsLeft: 0
   scaredOfSubmarine: 0
@@ -10817,7 +10817,7 @@ MonoBehaviour:
   fleeSpeedMultiplier: 2.5
   fishCount: 0
   topY: -2
-  bottomY: -434
+  bottomY: -519.75
   goal: {x: 0, y: 0, z: 0}
   routePointsLeft: 0
   scaredOfSubmarine: 0
@@ -11055,7 +11055,7 @@ MonoBehaviour:
   fleeSpeedMultiplier: 2.5
   fishCount: 0
   topY: -2
-  bottomY: -434
+  bottomY: -691.25
   goal: {x: 0, y: 0, z: 0}
   routePointsLeft: 0
   scaredOfSubmarine: 0
@@ -14285,8 +14285,8 @@ MonoBehaviour:
   calmDistanceMultiplier: 1.6
   fleeSpeedMultiplier: 2.5
   fishCount: 0
-  topY: -2
-  bottomY: -434
+  topY: -21.7
+  bottomY: -519.75
   goal: {x: 0, y: 0, z: 0}
   routePointsLeft: 0
   scaredOfSubmarine: 0
@@ -15444,8 +15444,8 @@ MonoBehaviour:
   calmDistanceMultiplier: 1.6
   fleeSpeedMultiplier: 2.5
   fishCount: 0
-  topY: -2
-  bottomY: -434
+  topY: -519.75
+  bottomY: -1773.3334
   goal: {x: 0, y: 0, z: 0}
   routePointsLeft: 0
   scaredOfSubmarine: 0
@@ -15980,7 +15980,7 @@ MonoBehaviour:
   fleeSpeedMultiplier: 2.5
   fishCount: 0
   topY: -2
-  bottomY: -434
+  bottomY: -476.875
   goal: {x: 0, y: 0, z: 0}
   routePointsLeft: 0
   scaredOfSubmarine: 0
@@ -17330,8 +17330,8 @@ MonoBehaviour:
   calmDistanceMultiplier: 1.6
   fleeSpeedMultiplier: 2.5
   fishCount: 0
-  topY: -2
-  bottomY: -434
+  topY: -1120
+  bottomY: -2311.75
   goal: {x: 0, y: 0, z: 0}
   routePointsLeft: 0
   scaredOfSubmarine: 0
@@ -17397,8 +17397,8 @@ MonoBehaviour:
   calmDistanceMultiplier: 1.6
   fleeSpeedMultiplier: 2.5
   fishCount: 0
-  topY: -2
-  bottomY: -434
+  topY: -519.75
+  bottomY: -1773.3334
   goal: {x: 0, y: 0, z: 0}
   routePointsLeft: 0
   scaredOfSubmarine: 0
@@ -18400,7 +18400,7 @@ MonoBehaviour:
   fleeSpeedMultiplier: 2.5
   fishCount: 0
   topY: -2
-  bottomY: -434
+  bottomY: -325.5
   goal: {x: 0, y: 0, z: 0}
   routePointsLeft: 0
   scaredOfSubmarine: 0
@@ -18700,8 +18700,8 @@ MonoBehaviour:
   calmDistanceMultiplier: 1.6
   fleeSpeedMultiplier: 2.5
   fishCount: 0
-  topY: -2
-  bottomY: -434
+  topY: -1120
+  bottomY: -2311.75
   goal: {x: 0, y: 0, z: 0}
   routePointsLeft: 0
   scaredOfSubmarine: 0
@@ -18859,8 +18859,8 @@ MonoBehaviour:
   calmDistanceMultiplier: 1.6
   fleeSpeedMultiplier: 2.5
   fishCount: 0
-  topY: -2
-  bottomY: -434
+  topY: -43.4
+  bottomY: -777
   goal: {x: 0, y: 0, z: 0}
   routePointsLeft: 0
   scaredOfSubmarine: 0
@@ -21205,8 +21205,8 @@ MonoBehaviour:
   calmDistanceMultiplier: 1.6
   fleeSpeedMultiplier: 2.5
   fishCount: 0
-  topY: -2
-  bottomY: -434
+  topY: -43.4
+  bottomY: -777
   goal: {x: 0, y: 0, z: 0}
   routePointsLeft: 0
   scaredOfSubmarine: 0
@@ -21350,8 +21350,8 @@ MonoBehaviour:
   calmDistanceMultiplier: 1.6
   fleeSpeedMultiplier: 2.5
   fishCount: 0
-  topY: -2
-  bottomY: -434
+  topY: -1120
+  bottomY: -2311.75
   goal: {x: 0, y: 0, z: 0}
   routePointsLeft: 0
   scaredOfSubmarine: 0
@@ -21417,8 +21417,8 @@ MonoBehaviour:
   calmDistanceMultiplier: 1.6
   fleeSpeedMultiplier: 2.5
   fishCount: 0
-  topY: -2
-  bottomY: -434
+  topY: -1120
+  bottomY: -2311.75
   goal: {x: 0, y: 0, z: 0}
   routePointsLeft: 0
   scaredOfSubmarine: 0
@@ -22205,7 +22205,7 @@ MonoBehaviour:
   fleeSpeedMultiplier: 2.5
   fishCount: 0
   topY: -2
-  bottomY: -434
+  bottomY: -325.5
   goal: {x: 0, y: 0, z: 0}
   routePointsLeft: 0
   scaredOfSubmarine: 0
@@ -23492,7 +23492,7 @@ MonoBehaviour:
   fleeSpeedMultiplier: 2.5
   fishCount: 0
   topY: -2
-  bottomY: -434
+  bottomY: -217
   goal: {x: 0, y: 0, z: 0}
   routePointsLeft: 0
   scaredOfSubmarine: 0
@@ -23977,8 +23977,8 @@ MonoBehaviour:
   calmDistanceMultiplier: 1.6
   fleeSpeedMultiplier: 2.5
   fishCount: 0
-  topY: -2
-  bottomY: -434
+  topY: -434
+  bottomY: -1283.3333
   goal: {x: 0, y: 0, z: 0}
   routePointsLeft: 0
   scaredOfSubmarine: 0
@@ -25133,7 +25133,7 @@ MonoBehaviour:
   fleeSpeedMultiplier: 2.5
   fishCount: 0
   topY: -2
-  bottomY: -434
+  bottomY: -108.5
   goal: {x: 0, y: 0, z: 0}
   routePointsLeft: 0
   scaredOfSubmarine: 0
@@ -27015,7 +27015,7 @@ MonoBehaviour:
   fleeSpeedMultiplier: 2.5
   fishCount: 0
   topY: -2
-  bottomY: -434
+  bottomY: -691.25
   goal: {x: 0, y: 0, z: 0}
   routePointsLeft: 0
   scaredOfSubmarine: 0
@@ -27641,7 +27641,7 @@ MonoBehaviour:
   fleeSpeedMultiplier: 2.5
   fishCount: 0
   topY: -2
-  bottomY: -434
+  bottomY: -86.8
   goal: {x: 0, y: 0, z: 0}
   routePointsLeft: 0
   scaredOfSubmarine: 0
@@ -27797,7 +27797,7 @@ MonoBehaviour:
   fleeSpeedMultiplier: 2.5
   fishCount: 0
   topY: -2
-  bottomY: -434
+  bottomY: -108.5
   goal: {x: 0, y: 0, z: 0}
   routePointsLeft: 0
   scaredOfSubmarine: 0
@@ -28717,7 +28717,7 @@ MonoBehaviour:
   calmDistanceMultiplier: 1.6
   fleeSpeedMultiplier: 2.5
   fishCount: 0
-  topY: -2
+  topY: -32.55
   bottomY: -434
   goal: {x: 0, y: 0, z: 0}
   routePointsLeft: 0
@@ -28862,8 +28862,8 @@ MonoBehaviour:
   calmDistanceMultiplier: 1.6
   fleeSpeedMultiplier: 2.5
   fishCount: 0
-  topY: -2
-  bottomY: -434
+  topY: -1120
+  bottomY: -2311.75
   goal: {x: 0, y: 0, z: 0}
   routePointsLeft: 0
   scaredOfSubmarine: 0
@@ -30893,7 +30893,7 @@ MonoBehaviour:
   fleeSpeedMultiplier: 2.5
   fishCount: 0
   topY: -2
-  bottomY: -434
+  bottomY: -605.5
   goal: {x: 0, y: 0, z: 0}
   routePointsLeft: 0
   scaredOfSubmarine: 0
@@ -34070,7 +34070,7 @@ MonoBehaviour:
   fleeSpeedMultiplier: 2.5
   fishCount: 0
   topY: -2
-  bottomY: -434
+  bottomY: -948.5
   goal: {x: 0, y: 0, z: 0}
   routePointsLeft: 0
   scaredOfSubmarine: 0
@@ -35151,7 +35151,7 @@ MonoBehaviour:
   fleeSpeedMultiplier: 2.5
   fishCount: 0
   topY: -2
-  bottomY: -434
+  bottomY: -605.5
   goal: {x: 0, y: 0, z: 0}
   routePointsLeft: 0
   scaredOfSubmarine: 0
@@ -35374,7 +35374,7 @@ MonoBehaviour:
   fleeSpeedMultiplier: 2.5
   fishCount: 0
   topY: -2
-  bottomY: -434
+  bottomY: -86.8
   goal: {x: 0, y: 0, z: 0}
   routePointsLeft: 0
   scaredOfSubmarine: 0
@@ -36217,7 +36217,7 @@ MonoBehaviour:
   fleeSpeedMultiplier: 2.5
   fishCount: 0
   topY: -2
-  bottomY: -434
+  bottomY: -519.75
   goal: {x: 0, y: 0, z: 0}
   routePointsLeft: 0
   scaredOfSubmarine: 0
@@ -36939,8 +36939,8 @@ MonoBehaviour:
   calmDistanceMultiplier: 1.6
   fleeSpeedMultiplier: 2.5
   fishCount: 0
-  topY: -2
-  bottomY: -434
+  topY: -519.75
+  bottomY: -1773.3334
   goal: {x: 0, y: 0, z: 0}
   routePointsLeft: 0
   scaredOfSubmarine: 0
@@ -37488,8 +37488,8 @@ MonoBehaviour:
   calmDistanceMultiplier: 1.6
   fleeSpeedMultiplier: 2.5
   fishCount: 0
-  topY: -2
-  bottomY: -434
+  topY: -21.7
+  bottomY: -519.75
   goal: {x: 0, y: 0, z: 0}
   routePointsLeft: 0
   scaredOfSubmarine: 0
@@ -37556,7 +37556,7 @@ MonoBehaviour:
   fleeSpeedMultiplier: 2.5
   fishCount: 0
   topY: -2
-  bottomY: -434
+  bottomY: -691.25
   goal: {x: 0, y: 0, z: 0}
   routePointsLeft: 0
   scaredOfSubmarine: 0
@@ -37935,7 +37935,7 @@ MonoBehaviour:
   fleeSpeedMultiplier: 2.5
   fishCount: 0
   topY: -2
-  bottomY: -434
+  bottomY: -605.5
   goal: {x: 0, y: 0, z: 0}
   routePointsLeft: 0
   scaredOfSubmarine: 0
@@ -41417,8 +41417,8 @@ MonoBehaviour:
   calmDistanceMultiplier: 1.6
   fleeSpeedMultiplier: 2.5
   fishCount: 0
-  topY: -2
-  bottomY: -434
+  topY: -1120
+  bottomY: -2311.75
   goal: {x: 0, y: 0, z: 0}
   routePointsLeft: 0
   scaredOfSubmarine: 0
@@ -43548,7 +43548,7 @@ MonoBehaviour:
   fleeSpeedMultiplier: 2.5
   fishCount: 0
   topY: -2
-  bottomY: -434
+  bottomY: -325.5
   goal: {x: 0, y: 0, z: 0}
   routePointsLeft: 0
   scaredOfSubmarine: 0
@@ -43693,7 +43693,7 @@ MonoBehaviour:
   fleeSpeedMultiplier: 2.5
   fishCount: 0
   topY: -2
-  bottomY: -434
+  bottomY: -130.2
   goal: {x: 0, y: 0, z: 0}
   routePointsLeft: 0
   scaredOfSubmarine: 0
@@ -44852,7 +44852,7 @@ MonoBehaviour:
   fleeSpeedMultiplier: 2.5
   fishCount: 0
   topY: -2
-  bottomY: -434
+  bottomY: -605.5
   goal: {x: 0, y: 0, z: 0}
   routePointsLeft: 0
   scaredOfSubmarine: 0
@@ -46845,8 +46845,8 @@ MonoBehaviour:
   calmDistanceMultiplier: 1.6
   fleeSpeedMultiplier: 2.5
   fishCount: 0
-  topY: -2
-  bottomY: -434
+  topY: -21.7
+  bottomY: -519.75
   goal: {x: 0, y: 0, z: 0}
   routePointsLeft: 0
   scaredOfSubmarine: 0
@@ -47380,8 +47380,8 @@ MonoBehaviour:
   calmDistanceMultiplier: 1.6
   fleeSpeedMultiplier: 2.5
   fishCount: 0
-  topY: -2
-  bottomY: -434
+  topY: -1120
+  bottomY: -2311.75
   goal: {x: 0, y: 0, z: 0}
   routePointsLeft: 0
   scaredOfSubmarine: 0
@@ -49029,7 +49029,7 @@ MonoBehaviour:
   fleeSpeedMultiplier: 2.5
   fishCount: 0
   topY: -2
-  bottomY: -434
+  bottomY: -130.2
   goal: {x: 0, y: 0, z: 0}
   routePointsLeft: 0
   scaredOfSubmarine: 0
@@ -49343,8 +49343,8 @@ MonoBehaviour:
   calmDistanceMultiplier: 1.6
   fleeSpeedMultiplier: 2.5
   fishCount: 0
-  topY: -2
-  bottomY: -434
+  topY: -151.9
+  bottomY: -1120
   goal: {x: 0, y: 0, z: 0}
   routePointsLeft: 0
   scaredOfSubmarine: 0
@@ -50224,7 +50224,7 @@ MonoBehaviour:
   fleeSpeedMultiplier: 2.5
   fishCount: 0
   topY: -2
-  bottomY: -434
+  bottomY: -519.75
   goal: {x: 0, y: 0, z: 0}
   routePointsLeft: 0
   scaredOfSubmarine: 0
@@ -50374,7 +50374,7 @@ MonoBehaviour:
   fleeSpeedMultiplier: 2.5
   fishCount: 0
   topY: -2
-  bottomY: -434
+  bottomY: -1120
   goal: {x: 0, y: 0, z: 0}
   routePointsLeft: 0
   scaredOfSubmarine: 0
@@ -50875,8 +50875,8 @@ MonoBehaviour:
   calmDistanceMultiplier: 1.6
   fleeSpeedMultiplier: 2.5
   fishCount: 0
-  topY: -2
-  bottomY: -434
+  topY: -434
+  bottomY: -1283.3333
   goal: {x: 0, y: 0, z: 0}
   routePointsLeft: 0
   scaredOfSubmarine: 0
@@ -51358,8 +51358,8 @@ MonoBehaviour:
   calmDistanceMultiplier: 1.6
   fleeSpeedMultiplier: 2.5
   fishCount: 0
-  topY: -2
-  bottomY: -434
+  topY: -21.7
+  bottomY: -519.75
   goal: {x: 0, y: 0, z: 0}
   routePointsLeft: 0
   scaredOfSubmarine: 0
@@ -51770,7 +51770,7 @@ MonoBehaviour:
   fleeSpeedMultiplier: 2.5
   fishCount: 0
   topY: -2
-  bottomY: -434
+  bottomY: -605.5
   goal: {x: 0, y: 0, z: 0}
   routePointsLeft: 0
   scaredOfSubmarine: 0
@@ -52570,8 +52570,8 @@ MonoBehaviour:
   calmDistanceMultiplier: 1.6
   fleeSpeedMultiplier: 2.5
   fishCount: 0
-  topY: -2
-  bottomY: -434
+  topY: -1120
+  bottomY: -2311.75
   goal: {x: 0, y: 0, z: 0}
   routePointsLeft: 0
   scaredOfSubmarine: 0
@@ -52939,7 +52939,7 @@ MonoBehaviour:
   fleeSpeedMultiplier: 2.5
   fishCount: 0
   topY: -2
-  bottomY: -434
+  bottomY: -605.5
   goal: {x: 0, y: 0, z: 0}
   routePointsLeft: 0
   scaredOfSubmarine: 0
@@ -53084,7 +53084,7 @@ MonoBehaviour:
   fleeSpeedMultiplier: 2.5
   fishCount: 0
   topY: -2
-  bottomY: -434
+  bottomY: -605.5
   goal: {x: 0, y: 0, z: 0}
   routePointsLeft: 0
   scaredOfSubmarine: 0
@@ -53229,7 +53229,7 @@ MonoBehaviour:
   fleeSpeedMultiplier: 2.5
   fishCount: 0
   topY: -2
-  bottomY: -434
+  bottomY: -777
   goal: {x: 0, y: 0, z: 0}
   routePointsLeft: 0
   scaredOfSubmarine: 0
@@ -54257,7 +54257,7 @@ MonoBehaviour:
   fleeSpeedMultiplier: 2.5
   fishCount: 0
   topY: -2
-  bottomY: -434
+  bottomY: -108.5
   goal: {x: 0, y: 0, z: 0}
   routePointsLeft: 0
   scaredOfSubmarine: 0
@@ -54558,7 +54558,7 @@ MonoBehaviour:
   fleeSpeedMultiplier: 2.5
   fishCount: 0
   topY: -2
-  bottomY: -434
+  bottomY: -108.5
   goal: {x: 0, y: 0, z: 0}
   routePointsLeft: 0
   scaredOfSubmarine: 0
@@ -55485,7 +55485,7 @@ MonoBehaviour:
   fleeSpeedMultiplier: 2.5
   fishCount: 0
   topY: -2
-  bottomY: -434
+  bottomY: -108.5
   goal: {x: 0, y: 0, z: 0}
   routePointsLeft: 0
   scaredOfSubmarine: 0
@@ -55814,8 +55814,8 @@ MonoBehaviour:
   calmDistanceMultiplier: 1.6
   fleeSpeedMultiplier: 2.5
   fishCount: 0
-  topY: -2
-  bottomY: -434
+  topY: -434
+  bottomY: -1283.3333
   goal: {x: 0, y: 0, z: 0}
   routePointsLeft: 0
   scaredOfSubmarine: 0
@@ -56725,7 +56725,7 @@ MonoBehaviour:
   fleeSpeedMultiplier: 2.5
   fishCount: 0
   topY: -2
-  bottomY: -434
+  bottomY: -691.25
   goal: {x: 0, y: 0, z: 0}
   routePointsLeft: 0
   scaredOfSubmarine: 0
@@ -57853,8 +57853,8 @@ MonoBehaviour:
   calmDistanceMultiplier: 1.6
   fleeSpeedMultiplier: 2.5
   fishCount: 0
-  topY: -2
-  bottomY: -434
+  topY: -43.4
+  bottomY: -777
   goal: {x: 0, y: 0, z: 0}
   routePointsLeft: 0
   scaredOfSubmarine: 0
@@ -58076,8 +58076,8 @@ MonoBehaviour:
   calmDistanceMultiplier: 1.6
   fleeSpeedMultiplier: 2.5
   fishCount: 0
-  topY: -2
-  bottomY: -434
+  topY: -1120
+  bottomY: -2311.75
   goal: {x: 0, y: 0, z: 0}
   routePointsLeft: 0
   scaredOfSubmarine: 0
@@ -58455,8 +58455,8 @@ MonoBehaviour:
   calmDistanceMultiplier: 1.6
   fleeSpeedMultiplier: 2.5
   fishCount: 0
-  topY: -2
-  bottomY: -434
+  topY: -21.7
+  bottomY: -519.75
   goal: {x: 0, y: 0, z: 0}
   routePointsLeft: 0
   scaredOfSubmarine: 0
@@ -59874,7 +59874,7 @@ MonoBehaviour:
   fleeSpeedMultiplier: 2.5
   fishCount: 0
   topY: -2
-  bottomY: -434
+  bottomY: -691.25
   goal: {x: 0, y: 0, z: 0}
   routePointsLeft: 0
   scaredOfSubmarine: 0
@@ -61492,7 +61492,7 @@ MonoBehaviour:
   fleeSpeedMultiplier: 2.5
   fishCount: 0
   topY: -2
-  bottomY: -434
+  bottomY: -130.2
   goal: {x: 0, y: 0, z: 0}
   routePointsLeft: 0
   scaredOfSubmarine: 0
@@ -61715,7 +61715,7 @@ MonoBehaviour:
   fleeSpeedMultiplier: 2.5
   fishCount: 0
   topY: -2
-  bottomY: -434
+  bottomY: -691.25
   goal: {x: 0, y: 0, z: 0}
   routePointsLeft: 0
   scaredOfSubmarine: 0
@@ -62250,7 +62250,7 @@ MonoBehaviour:
   fleeSpeedMultiplier: 2.5
   fishCount: 0
   topY: -2
-  bottomY: -434
+  bottomY: -691.25
   goal: {x: 0, y: 0, z: 0}
   routePointsLeft: 0
   scaredOfSubmarine: 0
@@ -62636,7 +62636,7 @@ MonoBehaviour:
   fleeSpeedMultiplier: 2.5
   fishCount: 0
   topY: -2
-  bottomY: -434
+  bottomY: -691.25
   goal: {x: 0, y: 0, z: 0}
   routePointsLeft: 0
   scaredOfSubmarine: 0
@@ -63356,7 +63356,7 @@ MonoBehaviour:
   fleeSpeedMultiplier: 2.5
   fishCount: 0
   topY: -2
-  bottomY: -434
+  bottomY: -325.5
   goal: {x: 0, y: 0, z: 0}
   routePointsLeft: 0
   scaredOfSubmarine: 0
@@ -63812,8 +63812,8 @@ MonoBehaviour:
   calmDistanceMultiplier: 1.6
   fleeSpeedMultiplier: 2.5
   fishCount: 0
-  topY: -2
-  bottomY: -434
+  topY: -519.75
+  bottomY: -1773.3334
   goal: {x: 0, y: 0, z: 0}
   routePointsLeft: 0
   scaredOfSubmarine: 0
@@ -63958,7 +63958,7 @@ MonoBehaviour:
   fleeSpeedMultiplier: 2.5
   fishCount: 0
   topY: -2
-  bottomY: -434
+  bottomY: -519.75
   goal: {x: 0, y: 0, z: 0}
   routePointsLeft: 0
   scaredOfSubmarine: 0
@@ -65016,7 +65016,7 @@ MonoBehaviour:
   fleeSpeedMultiplier: 2.5
   fishCount: 0
   topY: -2
-  bottomY: -434
+  bottomY: -325.5
   goal: {x: 0, y: 0, z: 0}
   routePointsLeft: 0
   scaredOfSubmarine: 0
@@ -65271,7 +65271,7 @@ MonoBehaviour:
   fleeSpeedMultiplier: 2.5
   fishCount: 0
   topY: -2
-  bottomY: -434
+  bottomY: -691.25
   goal: {x: 0, y: 0, z: 0}
   routePointsLeft: 0
   scaredOfSubmarine: 0
@@ -65513,7 +65513,7 @@ MonoBehaviour:
   fleeSpeedMultiplier: 2.5
   fishCount: 0
   topY: -2
-  bottomY: -434
+  bottomY: -108.5
   goal: {x: 0, y: 0, z: 0}
   routePointsLeft: 0
   scaredOfSubmarine: 0
@@ -65658,7 +65658,7 @@ MonoBehaviour:
   fleeSpeedMultiplier: 2.5
   fishCount: 0
   topY: -2
-  bottomY: -434
+  bottomY: -605.5
   goal: {x: 0, y: 0, z: 0}
   routePointsLeft: 0
   scaredOfSubmarine: 0
@@ -65761,8 +65761,8 @@ MonoBehaviour:
   calmDistanceMultiplier: 1.6
   fleeSpeedMultiplier: 2.5
   fishCount: 0
-  topY: -2
-  bottomY: -434
+  topY: -1120
+  bottomY: -4025
   goal: {x: 0, y: 0, z: 0}
   routePointsLeft: 0
   scaredOfSubmarine: 0
@@ -66373,7 +66373,7 @@ MonoBehaviour:
   fleeSpeedMultiplier: 2.5
   fishCount: 0
   topY: -2
-  bottomY: -434
+  bottomY: -777
   goal: {x: 0, y: 0, z: 0}
   routePointsLeft: 0
   scaredOfSubmarine: 0
@@ -66773,7 +66773,7 @@ MonoBehaviour:
   fleeSpeedMultiplier: 2.5
   fishCount: 0
   topY: -2
-  bottomY: -434
+  bottomY: -605.5
   goal: {x: 0, y: 0, z: 0}
   routePointsLeft: 0
   scaredOfSubmarine: 0
@@ -67471,7 +67471,7 @@ MonoBehaviour:
   fleeSpeedMultiplier: 2.5
   fishCount: 0
   topY: -2
-  bottomY: -434
+  bottomY: -519.75
   goal: {x: 0, y: 0, z: 0}
   routePointsLeft: 0
   scaredOfSubmarine: 0
@@ -68966,7 +68966,7 @@ MonoBehaviour:
   fleeSpeedMultiplier: 2.5
   fishCount: 0
   topY: -2
-  bottomY: -434
+  bottomY: -325.5
   goal: {x: 0, y: 0, z: 0}
   routePointsLeft: 0
   scaredOfSubmarine: 0
@@ -69436,8 +69436,8 @@ MonoBehaviour:
   calmDistanceMultiplier: 1.6
   fleeSpeedMultiplier: 2.5
   fishCount: 0
-  topY: -2
-  bottomY: -434
+  topY: -21.7
+  bottomY: -519.75
   goal: {x: 0, y: 0, z: 0}
   routePointsLeft: 0
   scaredOfSubmarine: 0
@@ -70238,7 +70238,7 @@ MonoBehaviour:
   fleeSpeedMultiplier: 2.5
   fishCount: 0
   topY: -2
-  bottomY: -434
+  bottomY: -948.5
   goal: {x: 0, y: 0, z: 0}
   routePointsLeft: 0
   scaredOfSubmarine: 0
@@ -72057,8 +72057,8 @@ MonoBehaviour:
   calmDistanceMultiplier: 1.6
   fleeSpeedMultiplier: 2.5
   fishCount: 0
-  topY: -2
-  bottomY: -434
+  topY: -1120
+  bottomY: -2311.75
   goal: {x: 0, y: 0, z: 0}
   routePointsLeft: 0
   scaredOfSubmarine: 0
@@ -73452,8 +73452,8 @@ MonoBehaviour:
   calmDistanceMultiplier: 1.6
   fleeSpeedMultiplier: 2.5
   fishCount: 0
-  topY: -2
-  bottomY: -434
+  topY: -21.7
+  bottomY: -519.75
   goal: {x: 0, y: 0, z: 0}
   routePointsLeft: 0
   scaredOfSubmarine: 0
@@ -75079,8 +75079,8 @@ MonoBehaviour:
   calmDistanceMultiplier: 1.6
   fleeSpeedMultiplier: 2.5
   fishCount: 0
-  topY: -2
-  bottomY: -434
+  topY: -434
+  bottomY: -1283.3333
   goal: {x: 0, y: 0, z: 0}
   routePointsLeft: 0
   scaredOfSubmarine: 0
@@ -75690,7 +75690,7 @@ MonoBehaviour:
   fleeSpeedMultiplier: 2.5
   fishCount: 0
   topY: -2
-  bottomY: -434
+  bottomY: -691.25
   goal: {x: 0, y: 0, z: 0}
   routePointsLeft: 0
   scaredOfSubmarine: 0
@@ -77345,8 +77345,8 @@ MonoBehaviour:
   calmDistanceMultiplier: 1.6
   fleeSpeedMultiplier: 2.5
   fishCount: 0
-  topY: -2
-  bottomY: -434
+  topY: -1120
+  bottomY: -2311.75
   goal: {x: 0, y: 0, z: 0}
   routePointsLeft: 0
   scaredOfSubmarine: 0
@@ -77966,7 +77966,7 @@ MonoBehaviour:
   fleeSpeedMultiplier: 2.5
   fishCount: 0
   topY: -2
-  bottomY: -434
+  bottomY: -184.45
   goal: {x: 0, y: 0, z: 0}
   routePointsLeft: 0
   scaredOfSubmarine: 0
@@ -79358,7 +79358,7 @@ MonoBehaviour:
   fleeSpeedMultiplier: 2.5
   fishCount: 0
   topY: -2
-  bottomY: -434
+  bottomY: -86.8
   goal: {x: 0, y: 0, z: 0}
   routePointsLeft: 0
   scaredOfSubmarine: 0
@@ -79829,7 +79829,7 @@ MonoBehaviour:
   fleeSpeedMultiplier: 2.5
   fishCount: 0
   topY: -2
-  bottomY: -434
+  bottomY: -130.2
   goal: {x: 0, y: 0, z: 0}
   routePointsLeft: 0
   scaredOfSubmarine: 0
@@ -82004,7 +82004,7 @@ Transform:
   m_GameObject: {fileID: 1076741497}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 833.82684, y: 39.487156, z: -205.61249}
+  m_LocalPosition: {x: 12.929106, y: 8.661213, z: 12.272999}
   m_LocalScale: {x: 4000, y: 4000, z: 4000}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -83723,7 +83723,7 @@ MonoBehaviour:
   fleeSpeedMultiplier: 2.5
   fishCount: 0
   topY: -2
-  bottomY: -434
+  bottomY: -217
   goal: {x: 0, y: 0, z: 0}
   routePointsLeft: 0
   scaredOfSubmarine: 0
@@ -84016,8 +84016,8 @@ MonoBehaviour:
   calmDistanceMultiplier: 1.6
   fleeSpeedMultiplier: 2.5
   fishCount: 0
-  topY: -2
-  bottomY: -434
+  topY: -1120
+  bottomY: -2311.75
   goal: {x: 0, y: 0, z: 0}
   routePointsLeft: 0
   scaredOfSubmarine: 0
@@ -87004,7 +87004,7 @@ MonoBehaviour:
   fleeSpeedMultiplier: 2.5
   fishCount: 0
   topY: -2
-  bottomY: -434
+  bottomY: -605.5
   goal: {x: 0, y: 0, z: 0}
   routePointsLeft: 0
   scaredOfSubmarine: 0
@@ -87451,7 +87451,7 @@ MonoBehaviour:
   fleeSpeedMultiplier: 2.5
   fishCount: 0
   topY: -2
-  bottomY: -434
+  bottomY: -325.5
   goal: {x: 0, y: 0, z: 0}
   routePointsLeft: 0
   scaredOfSubmarine: 0
@@ -89277,7 +89277,7 @@ MonoBehaviour:
   fleeSpeedMultiplier: 2.5
   fishCount: 0
   topY: -2
-  bottomY: -434
+  bottomY: -184.45
   goal: {x: 0, y: 0, z: 0}
   routePointsLeft: 0
   scaredOfSubmarine: 0
@@ -89441,7 +89441,7 @@ MonoBehaviour:
   fleeSpeedMultiplier: 2.5
   fishCount: 0
   topY: -2
-  bottomY: -434
+  bottomY: -108.5
   goal: {x: 0, y: 0, z: 0}
   routePointsLeft: 0
   scaredOfSubmarine: 0
@@ -89820,7 +89820,7 @@ MonoBehaviour:
   fleeSpeedMultiplier: 2.5
   fishCount: 0
   topY: -2
-  bottomY: -434
+  bottomY: -108.5
   goal: {x: 0, y: 0, z: 0}
   routePointsLeft: 0
   scaredOfSubmarine: 0
@@ -89887,7 +89887,7 @@ MonoBehaviour:
   fleeSpeedMultiplier: 2.5
   fishCount: 0
   topY: -2
-  bottomY: -434
+  bottomY: -130.2
   goal: {x: 0, y: 0, z: 0}
   routePointsLeft: 0
   scaredOfSubmarine: 0
@@ -90526,8 +90526,8 @@ MonoBehaviour:
   calmDistanceMultiplier: 1.6
   fleeSpeedMultiplier: 2.5
   fishCount: 0
-  topY: -2
-  bottomY: -434
+  topY: -43.4
+  bottomY: -777
   goal: {x: 0, y: 0, z: 0}
   routePointsLeft: 0
   scaredOfSubmarine: 0
@@ -92995,7 +92995,7 @@ MonoBehaviour:
   fleeSpeedMultiplier: 2.5
   fishCount: 0
   topY: -2
-  bottomY: -434
+  bottomY: -605.5
   goal: {x: 0, y: 0, z: 0}
   routePointsLeft: 0
   scaredOfSubmarine: 0
@@ -93231,8 +93231,8 @@ MonoBehaviour:
   calmDistanceMultiplier: 1.6
   fleeSpeedMultiplier: 2.5
   fishCount: 0
-  topY: -2
-  bottomY: -434
+  topY: -21.7
+  bottomY: -519.75
   goal: {x: 0, y: 0, z: 0}
   routePointsLeft: 0
   scaredOfSubmarine: 0
@@ -93646,8 +93646,8 @@ MonoBehaviour:
   calmDistanceMultiplier: 1.6
   fleeSpeedMultiplier: 2.5
   fishCount: 0
-  topY: -2
-  bottomY: -434
+  topY: -1120
+  bottomY: -2311.75
   goal: {x: 0, y: 0, z: 0}
   routePointsLeft: 0
   scaredOfSubmarine: 0
@@ -94582,7 +94582,7 @@ MonoBehaviour:
   calmDistanceMultiplier: 1.6
   fleeSpeedMultiplier: 2.5
   fishCount: 0
-  topY: -2
+  topY: -32.55
   bottomY: -434
   goal: {x: 0, y: 0, z: 0}
   routePointsLeft: 0
@@ -94903,7 +94903,7 @@ MonoBehaviour:
   fleeSpeedMultiplier: 2.5
   fishCount: 0
   topY: -2
-  bottomY: -434
+  bottomY: -108.5
   goal: {x: 0, y: 0, z: 0}
   routePointsLeft: 0
   scaredOfSubmarine: 0
@@ -95605,7 +95605,7 @@ MonoBehaviour:
   fleeSpeedMultiplier: 2.5
   fishCount: 0
   topY: -2
-  bottomY: -434
+  bottomY: -108.5
   goal: {x: 0, y: 0, z: 0}
   routePointsLeft: 0
   scaredOfSubmarine: 0
@@ -95683,7 +95683,7 @@ MonoBehaviour:
   fleeSpeedMultiplier: 2.5
   fishCount: 0
   topY: -2
-  bottomY: -434
+  bottomY: -108.5
   goal: {x: 0, y: 0, z: 0}
   routePointsLeft: 0
   scaredOfSubmarine: 0
@@ -96706,8 +96706,8 @@ MonoBehaviour:
   calmDistanceMultiplier: 1.6
   fleeSpeedMultiplier: 2.5
   fishCount: 0
-  topY: -2
-  bottomY: -434
+  topY: -1120
+  bottomY: -2311.75
   goal: {x: 0, y: 0, z: 0}
   routePointsLeft: 0
   scaredOfSubmarine: 0
@@ -97541,7 +97541,7 @@ MonoBehaviour:
   fleeSpeedMultiplier: 2.5
   fishCount: 0
   topY: -2
-  bottomY: -434
+  bottomY: -217
   goal: {x: 0, y: 0, z: 0}
   routePointsLeft: 0
   scaredOfSubmarine: 0
@@ -98021,8 +98021,8 @@ MonoBehaviour:
   calmDistanceMultiplier: 1.6
   fleeSpeedMultiplier: 2.5
   fishCount: 0
-  topY: -2
-  bottomY: -434
+  topY: -1120
+  bottomY: -2311.75
   goal: {x: 0, y: 0, z: 0}
   routePointsLeft: 0
   scaredOfSubmarine: 0
@@ -99025,7 +99025,7 @@ MonoBehaviour:
   fleeSpeedMultiplier: 2.5
   fishCount: 0
   topY: -2
-  bottomY: -434
+  bottomY: -605.5
   goal: {x: 0, y: 0, z: 0}
   routePointsLeft: 0
   scaredOfSubmarine: 0
@@ -99345,8 +99345,8 @@ MonoBehaviour:
   calmDistanceMultiplier: 1.6
   fleeSpeedMultiplier: 2.5
   fishCount: 0
-  topY: -2
-  bottomY: -434
+  topY: -21.7
+  bottomY: -519.75
   goal: {x: 0, y: 0, z: 0}
   routePointsLeft: 0
   scaredOfSubmarine: 0
@@ -100689,7 +100689,7 @@ MonoBehaviour:
   fleeSpeedMultiplier: 2.5
   fishCount: 0
   topY: -2
-  bottomY: -434
+  bottomY: -1120
   goal: {x: 0, y: 0, z: 0}
   routePointsLeft: 0
   scaredOfSubmarine: 0
@@ -101614,7 +101614,7 @@ MonoBehaviour:
   fleeSpeedMultiplier: 2.5
   fishCount: 0
   topY: -2
-  bottomY: -434
+  bottomY: -108.5
   goal: {x: 0, y: 0, z: 0}
   routePointsLeft: 0
   scaredOfSubmarine: 0
@@ -101842,7 +101842,7 @@ MonoBehaviour:
   fleeSpeedMultiplier: 2.5
   fishCount: 0
   topY: -2
-  bottomY: -434
+  bottomY: -1120
   goal: {x: 0, y: 0, z: 0}
   routePointsLeft: 0
   scaredOfSubmarine: 0
@@ -102799,7 +102799,7 @@ MonoBehaviour:
   fleeSpeedMultiplier: 2.5
   fishCount: 0
   topY: -2
-  bottomY: -434
+  bottomY: -948.5
   goal: {x: 0, y: 0, z: 0}
   routePointsLeft: 0
   scaredOfSubmarine: 0
@@ -105542,8 +105542,8 @@ MonoBehaviour:
   calmDistanceMultiplier: 1.6
   fleeSpeedMultiplier: 2.5
   fishCount: 0
-  topY: -2
-  bottomY: -434
+  topY: -151.9
+  bottomY: -1120
   goal: {x: 0, y: 0, z: 0}
   routePointsLeft: 0
   scaredOfSubmarine: 0
@@ -105639,7 +105639,7 @@ MonoBehaviour:
   fleeSpeedMultiplier: 2.5
   fishCount: 0
   topY: -2
-  bottomY: -434
+  bottomY: -325.5
   goal: {x: 0, y: 0, z: 0}
   routePointsLeft: 0
   scaredOfSubmarine: 0
@@ -106505,7 +106505,7 @@ MonoBehaviour:
   fleeSpeedMultiplier: 2.5
   fishCount: 0
   topY: -2
-  bottomY: -434
+  bottomY: -184.45
   goal: {x: 0, y: 0, z: 0}
   routePointsLeft: 0
   scaredOfSubmarine: 0
@@ -109508,8 +109508,8 @@ MonoBehaviour:
   calmDistanceMultiplier: 1.6
   fleeSpeedMultiplier: 2.5
   fishCount: 0
-  topY: -2
-  bottomY: -434
+  topY: -1120
+  bottomY: -2311.75
   goal: {x: 0, y: 0, z: 0}
   routePointsLeft: 0
   scaredOfSubmarine: 0
@@ -110237,7 +110237,7 @@ MonoBehaviour:
   fleeSpeedMultiplier: 2.5
   fishCount: 0
   topY: -2
-  bottomY: -434
+  bottomY: -1120
   goal: {x: 0, y: 0, z: 0}
   routePointsLeft: 0
   scaredOfSubmarine: 0
@@ -111469,7 +111469,7 @@ MonoBehaviour:
   fleeSpeedMultiplier: 2.5
   fishCount: 0
   topY: -2
-  bottomY: -434
+  bottomY: -519.75
   goal: {x: 0, y: 0, z: 0}
   routePointsLeft: 0
   scaredOfSubmarine: 0
@@ -114418,7 +114418,7 @@ MonoBehaviour:
   fleeSpeedMultiplier: 2.5
   fishCount: 0
   topY: -2
-  bottomY: -434
+  bottomY: -519.75
   goal: {x: 0, y: 0, z: 0}
   routePointsLeft: 0
   scaredOfSubmarine: 0
@@ -115243,7 +115243,7 @@ MonoBehaviour:
   fleeSpeedMultiplier: 2.5
   fishCount: 0
   topY: -2
-  bottomY: -434
+  bottomY: -605.5
   goal: {x: 0, y: 0, z: 0}
   routePointsLeft: 0
   scaredOfSubmarine: 0
@@ -115338,8 +115338,8 @@ MonoBehaviour:
   calmDistanceMultiplier: 1.6
   fleeSpeedMultiplier: 2.5
   fishCount: 0
-  topY: -2
-  bottomY: -434
+  topY: -434
+  bottomY: -1283.3333
   goal: {x: 0, y: 0, z: 0}
   routePointsLeft: 0
   scaredOfSubmarine: 0
@@ -115406,7 +115406,7 @@ MonoBehaviour:
   fleeSpeedMultiplier: 2.5
   fishCount: 0
   topY: -2
-  bottomY: -434
+  bottomY: -476.875
   goal: {x: 0, y: 0, z: 0}
   routePointsLeft: 0
   scaredOfSubmarine: 0
@@ -116420,8 +116420,8 @@ MonoBehaviour:
   calmDistanceMultiplier: 1.6
   fleeSpeedMultiplier: 2.5
   fishCount: 0
-  topY: -2
-  bottomY: -434
+  topY: -1120
+  bottomY: -2311.75
   goal: {x: 0, y: 0, z: 0}
   routePointsLeft: 0
   scaredOfSubmarine: 0
@@ -116495,7 +116495,7 @@ MonoBehaviour:
   fleeSpeedMultiplier: 2.5
   fishCount: 0
   topY: -2
-  bottomY: -434
+  bottomY: -519.75
   goal: {x: 0, y: 0, z: 0}
   routePointsLeft: 0
   scaredOfSubmarine: 0
@@ -116923,7 +116923,7 @@ MonoBehaviour:
   fleeSpeedMultiplier: 2.5
   fishCount: 0
   topY: -2
-  bottomY: -434
+  bottomY: -86.8
   goal: {x: 0, y: 0, z: 0}
   routePointsLeft: 0
   scaredOfSubmarine: 0
@@ -117440,6 +117440,10 @@ MonoBehaviour:
   useAutopilot: 1
   autopilot: {fileID: 6125417689622162691}
   autopilotStartDelay: 3
+  allowSkip: 1
+  onlyAfterFirstPlay: 0
+  showSkipButton: 1
+  skipKey: 102
   submarine: {fileID: 5241839566692603118}
   subController: {fileID: 5241839566692603128}
   claw: {fileID: 4485011231916031152}
@@ -117696,7 +117700,7 @@ MonoBehaviour:
   fleeSpeedMultiplier: 2.5
   fishCount: 0
   topY: -2
-  bottomY: -434
+  bottomY: -691.25
   goal: {x: 0, y: 0, z: 0}
   routePointsLeft: 0
   scaredOfSubmarine: 0
@@ -117842,8 +117846,8 @@ MonoBehaviour:
   calmDistanceMultiplier: 1.6
   fleeSpeedMultiplier: 2.5
   fishCount: 0
-  topY: -2
-  bottomY: -434
+  topY: -21.7
+  bottomY: -519.75
   goal: {x: 0, y: 0, z: 0}
   routePointsLeft: 0
   scaredOfSubmarine: 0
@@ -118080,7 +118084,7 @@ MonoBehaviour:
   fleeSpeedMultiplier: 2.5
   fishCount: 0
   topY: -2
-  bottomY: -434
+  bottomY: -217
   goal: {x: 0, y: 0, z: 0}
   routePointsLeft: 0
   scaredOfSubmarine: 0
@@ -118496,8 +118500,8 @@ MonoBehaviour:
   calmDistanceMultiplier: 1.6
   fleeSpeedMultiplier: 2.5
   fishCount: 0
-  topY: -2
-  bottomY: -434
+  topY: -21.7
+  bottomY: -519.75
   goal: {x: 0, y: 0, z: 0}
   routePointsLeft: 0
   scaredOfSubmarine: 0
@@ -119302,7 +119306,7 @@ MonoBehaviour:
   fleeSpeedMultiplier: 2.5
   fishCount: 0
   topY: -2
-  bottomY: -434
+  bottomY: -605.5
   goal: {x: 0, y: 0, z: 0}
   routePointsLeft: 0
   scaredOfSubmarine: 0
@@ -121207,7 +121211,7 @@ MonoBehaviour:
   fleeSpeedMultiplier: 2.5
   fishCount: 0
   topY: -2
-  bottomY: -434
+  bottomY: -130.2
   goal: {x: 0, y: 0, z: 0}
   routePointsLeft: 0
   scaredOfSubmarine: 0
@@ -122574,7 +122578,7 @@ MonoBehaviour:
   fleeSpeedMultiplier: 2.5
   fishCount: 0
   topY: -2
-  bottomY: -434
+  bottomY: -691.25
   goal: {x: 0, y: 0, z: 0}
   routePointsLeft: 0
   scaredOfSubmarine: 0
@@ -122644,7 +122648,7 @@ MonoBehaviour:
   fleeSpeedMultiplier: 2.5
   fishCount: 0
   topY: -2
-  bottomY: -434
+  bottomY: -519.75
   goal: {x: 0, y: 0, z: 0}
   routePointsLeft: 0
   scaredOfSubmarine: 0
@@ -123513,7 +123517,7 @@ MonoBehaviour:
   fleeSpeedMultiplier: 2.5
   fishCount: 0
   topY: -2
-  bottomY: -434
+  bottomY: -691.25
   goal: {x: 0, y: 0, z: 0}
   routePointsLeft: 0
   scaredOfSubmarine: 0
@@ -125535,7 +125539,7 @@ MonoBehaviour:
   fleeSpeedMultiplier: 2.5
   fishCount: 0
   topY: -2
-  bottomY: -434
+  bottomY: -325.5
   goal: {x: 0, y: 0, z: 0}
   routePointsLeft: 0
   scaredOfSubmarine: 0
@@ -125977,7 +125981,7 @@ MonoBehaviour:
   fleeSpeedMultiplier: 2.5
   fishCount: 0
   topY: -2
-  bottomY: -434
+  bottomY: -777
   goal: {x: 0, y: 0, z: 0}
   routePointsLeft: 0
   scaredOfSubmarine: 0
@@ -126967,7 +126971,7 @@ MonoBehaviour:
   fleeSpeedMultiplier: 2.5
   fishCount: 0
   topY: -2
-  bottomY: -434
+  bottomY: -217
   goal: {x: 0, y: 0, z: 0}
   routePointsLeft: 0
   scaredOfSubmarine: 0
@@ -127780,7 +127784,7 @@ MonoBehaviour:
   fleeSpeedMultiplier: 2.5
   fishCount: 0
   topY: -2
-  bottomY: -434
+  bottomY: -691.25
   goal: {x: 0, y: 0, z: 0}
   routePointsLeft: 0
   scaredOfSubmarine: 0
@@ -129359,8 +129363,8 @@ MonoBehaviour:
   calmDistanceMultiplier: 1.6
   fleeSpeedMultiplier: 2.5
   fishCount: 0
-  topY: -2
-  bottomY: -434
+  topY: -21.7
+  bottomY: -519.75
   goal: {x: 0, y: 0, z: 0}
   routePointsLeft: 0
   scaredOfSubmarine: 0
@@ -130393,8 +130397,8 @@ MonoBehaviour:
   calmDistanceMultiplier: 1.6
   fleeSpeedMultiplier: 2.5
   fishCount: 0
-  topY: -2
-  bottomY: -434
+  topY: -1120
+  bottomY: -2311.75
   goal: {x: 0, y: 0, z: 0}
   routePointsLeft: 0
   scaredOfSubmarine: 0
@@ -130480,7 +130484,7 @@ MonoBehaviour:
   fleeSpeedMultiplier: 2.5
   fishCount: 0
   topY: -2
-  bottomY: -434
+  bottomY: -108.5
   goal: {x: 0, y: 0, z: 0}
   routePointsLeft: 0
   scaredOfSubmarine: 0
@@ -130547,7 +130551,7 @@ MonoBehaviour:
   fleeSpeedMultiplier: 2.5
   fishCount: 0
   topY: -2
-  bottomY: -434
+  bottomY: -691.25
   goal: {x: 0, y: 0, z: 0}
   routePointsLeft: 0
   scaredOfSubmarine: 0
@@ -130865,7 +130869,7 @@ MonoBehaviour:
   fleeSpeedMultiplier: 2.5
   fishCount: 0
   topY: -2
-  bottomY: -434
+  bottomY: -948.5
   goal: {x: 0, y: 0, z: 0}
   routePointsLeft: 0
   scaredOfSubmarine: 0
@@ -131675,7 +131679,7 @@ MonoBehaviour:
   fleeSpeedMultiplier: 2.5
   fishCount: 0
   topY: -2
-  bottomY: -434
+  bottomY: -130.2
   goal: {x: 0, y: 0, z: 0}
   routePointsLeft: 0
   scaredOfSubmarine: 0
@@ -132053,8 +132057,8 @@ MonoBehaviour:
   calmDistanceMultiplier: 1.6
   fleeSpeedMultiplier: 2.5
   fishCount: 0
-  topY: -2
-  bottomY: -434
+  topY: -519.75
+  bottomY: -1773.3334
   goal: {x: 0, y: 0, z: 0}
   routePointsLeft: 0
   scaredOfSubmarine: 0
@@ -133425,7 +133429,7 @@ MonoBehaviour:
   fleeSpeedMultiplier: 2.5
   fishCount: 0
   topY: -2
-  bottomY: -434
+  bottomY: -777
   goal: {x: 0, y: 0, z: 0}
   routePointsLeft: 0
   scaredOfSubmarine: 0
@@ -134285,8 +134289,8 @@ MonoBehaviour:
   calmDistanceMultiplier: 1.6
   fleeSpeedMultiplier: 2.5
   fishCount: 0
-  topY: -2
-  bottomY: -434
+  topY: -151.9
+  bottomY: -1120
   goal: {x: 0, y: 0, z: 0}
   routePointsLeft: 0
   scaredOfSubmarine: 0
@@ -134977,7 +134981,7 @@ MonoBehaviour:
   fleeSpeedMultiplier: 2.5
   fishCount: 0
   topY: -2
-  bottomY: -434
+  bottomY: -948.5
   goal: {x: 0, y: 0, z: 0}
   routePointsLeft: 0
   scaredOfSubmarine: 0
@@ -136213,7 +136217,7 @@ MonoBehaviour:
   calmDistanceMultiplier: 1.6
   fleeSpeedMultiplier: 2.5
   fishCount: 0
-  topY: -2
+  topY: -32.55
   bottomY: -434
   goal: {x: 0, y: 0, z: 0}
   routePointsLeft: 0
@@ -136708,7 +136712,7 @@ MonoBehaviour:
   fleeSpeedMultiplier: 2.5
   fishCount: 0
   topY: -2
-  bottomY: -434
+  bottomY: -1120
   goal: {x: 0, y: 0, z: 0}
   routePointsLeft: 0
   scaredOfSubmarine: 0
@@ -137044,8 +137048,8 @@ MonoBehaviour:
   calmDistanceMultiplier: 1.6
   fleeSpeedMultiplier: 2.5
   fishCount: 0
-  topY: -2
-  bottomY: -434
+  topY: -1120
+  bottomY: -2311.75
   goal: {x: 0, y: 0, z: 0}
   routePointsLeft: 0
   scaredOfSubmarine: 0
@@ -138235,7 +138239,7 @@ MonoBehaviour:
   fleeSpeedMultiplier: 2.5
   fishCount: 0
   topY: -2
-  bottomY: -434
+  bottomY: -605.5
   goal: {x: 0, y: 0, z: 0}
   routePointsLeft: 0
   scaredOfSubmarine: 0
@@ -138647,7 +138651,7 @@ MonoBehaviour:
   fleeSpeedMultiplier: 2.5
   fishCount: 0
   topY: -2
-  bottomY: -434
+  bottomY: -108.5
   goal: {x: 0, y: 0, z: 0}
   routePointsLeft: 0
   scaredOfSubmarine: 0
@@ -138877,7 +138881,7 @@ MonoBehaviour:
   fleeSpeedMultiplier: 2.5
   fishCount: 0
   topY: -2
-  bottomY: -434
+  bottomY: -184.45
   goal: {x: 0, y: 0, z: 0}
   routePointsLeft: 0
   scaredOfSubmarine: 0
@@ -139377,7 +139381,7 @@ MonoBehaviour:
   fleeSpeedMultiplier: 2.5
   fishCount: 0
   topY: -2
-  bottomY: -434
+  bottomY: -108.5
   goal: {x: 0, y: 0, z: 0}
   routePointsLeft: 0
   scaredOfSubmarine: 0
@@ -141935,8 +141939,8 @@ MonoBehaviour:
   calmDistanceMultiplier: 1.6
   fleeSpeedMultiplier: 2.5
   fishCount: 0
-  topY: -2
-  bottomY: -434
+  topY: -519.75
+  bottomY: -1773.3334
   goal: {x: 0, y: 0, z: 0}
   routePointsLeft: 0
   scaredOfSubmarine: 0
@@ -142191,7 +142195,7 @@ MonoBehaviour:
   fleeSpeedMultiplier: 2.5
   fishCount: 0
   topY: -2
-  bottomY: -434
+  bottomY: -519.75
   goal: {x: 0, y: 0, z: 0}
   routePointsLeft: 0
   scaredOfSubmarine: 0
@@ -143935,7 +143939,7 @@ MonoBehaviour:
   fleeSpeedMultiplier: 2.5
   fishCount: 0
   topY: -2
-  bottomY: -434
+  bottomY: -948.5
   goal: {x: 0, y: 0, z: 0}
   routePointsLeft: 0
   scaredOfSubmarine: 0
@@ -144001,8 +144005,8 @@ MonoBehaviour:
   calmDistanceMultiplier: 1.6
   fleeSpeedMultiplier: 2.5
   fishCount: 0
-  topY: -2
-  bottomY: -434
+  topY: -1120
+  bottomY: -2311.75
   goal: {x: 0, y: 0, z: 0}
   routePointsLeft: 0
   scaredOfSubmarine: 0
@@ -144954,7 +144958,7 @@ MonoBehaviour:
   fleeSpeedMultiplier: 2.5
   fishCount: 0
   topY: -2
-  bottomY: -434
+  bottomY: -217
   goal: {x: 0, y: 0, z: 0}
   routePointsLeft: 0
   scaredOfSubmarine: 0
@@ -145364,8 +145368,8 @@ MonoBehaviour:
   calmDistanceMultiplier: 1.6
   fleeSpeedMultiplier: 2.5
   fishCount: 0
-  topY: -2
-  bottomY: -434
+  topY: -1120
+  bottomY: -2311.75
   goal: {x: 0, y: 0, z: 0}
   routePointsLeft: 0
   scaredOfSubmarine: 0
@@ -145754,7 +145758,7 @@ MonoBehaviour:
   calmDistanceMultiplier: 1.6
   fleeSpeedMultiplier: 2.5
   fishCount: 0
-  topY: -2
+  topY: -32.55
   bottomY: -434
   goal: {x: 0, y: 0, z: 0}
   routePointsLeft: 0
@@ -147842,7 +147846,7 @@ MonoBehaviour:
   fleeSpeedMultiplier: 2.5
   fishCount: 0
   topY: -2
-  bottomY: -434
+  bottomY: -605.5
   goal: {x: 0, y: 0, z: 0}
   routePointsLeft: 0
   scaredOfSubmarine: 0
@@ -150269,7 +150273,7 @@ MonoBehaviour:
   fleeSpeedMultiplier: 2.5
   fishCount: 0
   topY: -2
-  bottomY: -434
+  bottomY: -130.2
   goal: {x: 0, y: 0, z: 0}
   routePointsLeft: 0
   scaredOfSubmarine: 0
@@ -151476,7 +151480,7 @@ MonoBehaviour:
   fleeSpeedMultiplier: 2.5
   fishCount: 0
   topY: -2
-  bottomY: -434
+  bottomY: -217
   goal: {x: 0, y: 0, z: 0}
   routePointsLeft: 0
   scaredOfSubmarine: 0
@@ -151728,7 +151732,7 @@ MonoBehaviour:
   fleeSpeedMultiplier: 2.5
   fishCount: 0
   topY: -2
-  bottomY: -434
+  bottomY: -217
   goal: {x: 0, y: 0, z: 0}
   routePointsLeft: 0
   scaredOfSubmarine: 0
@@ -152028,8 +152032,8 @@ MonoBehaviour:
   calmDistanceMultiplier: 1.6
   fleeSpeedMultiplier: 2.5
   fishCount: 0
-  topY: -2
-  bottomY: -434
+  topY: -1120
+  bottomY: -2311.75
   goal: {x: 0, y: 0, z: 0}
   routePointsLeft: 0
   scaredOfSubmarine: 0
@@ -152099,7 +152103,7 @@ MonoBehaviour:
   fleeSpeedMultiplier: 2.5
   fishCount: 0
   topY: -2
-  bottomY: -434
+  bottomY: -519.75
   goal: {x: 0, y: 0, z: 0}
   routePointsLeft: 0
   scaredOfSubmarine: 0
@@ -152761,8 +152765,8 @@ MonoBehaviour:
   calmDistanceMultiplier: 1.6
   fleeSpeedMultiplier: 2.5
   fishCount: 0
-  topY: -2
-  bottomY: -434
+  topY: -1120
+  bottomY: -4025
   goal: {x: 0, y: 0, z: 0}
   routePointsLeft: 0
   scaredOfSubmarine: 0
@@ -152828,8 +152832,8 @@ MonoBehaviour:
   calmDistanceMultiplier: 1.6
   fleeSpeedMultiplier: 2.5
   fishCount: 0
-  topY: -2
-  bottomY: -434
+  topY: -519.75
+  bottomY: -1773.3334
   goal: {x: 0, y: 0, z: 0}
   routePointsLeft: 0
   scaredOfSubmarine: 0
@@ -153159,7 +153163,7 @@ MonoBehaviour:
   fleeSpeedMultiplier: 2.5
   fishCount: 0
   topY: -2
-  bottomY: -434
+  bottomY: -217
   goal: {x: 0, y: 0, z: 0}
   routePointsLeft: 0
   scaredOfSubmarine: 0
@@ -153226,7 +153230,7 @@ MonoBehaviour:
   fleeSpeedMultiplier: 2.5
   fishCount: 0
   topY: -2
-  bottomY: -434
+  bottomY: -519.75
   goal: {x: 0, y: 0, z: 0}
   routePointsLeft: 0
   scaredOfSubmarine: 0
@@ -154442,7 +154446,7 @@ MonoBehaviour:
   fleeSpeedMultiplier: 2.5
   fishCount: 0
   topY: -2
-  bottomY: -434
+  bottomY: -108.5
   goal: {x: 0, y: 0, z: 0}
   routePointsLeft: 0
   scaredOfSubmarine: 0
@@ -156016,7 +156020,7 @@ MonoBehaviour:
   fleeSpeedMultiplier: 2.5
   fishCount: 0
   topY: -2
-  bottomY: -434
+  bottomY: -476.875
   goal: {x: 0, y: 0, z: 0}
   routePointsLeft: 0
   scaredOfSubmarine: 0
@@ -156643,7 +156647,7 @@ MonoBehaviour:
   fleeSpeedMultiplier: 2.5
   fishCount: 0
   topY: -2
-  bottomY: -434
+  bottomY: -217
   goal: {x: 0, y: 0, z: 0}
   routePointsLeft: 0
   scaredOfSubmarine: 0
@@ -157255,8 +157259,8 @@ MonoBehaviour:
   calmDistanceMultiplier: 1.6
   fleeSpeedMultiplier: 2.5
   fishCount: 0
-  topY: -2
-  bottomY: -434
+  topY: -1120
+  bottomY: -2311.75
   goal: {x: 0, y: 0, z: 0}
   routePointsLeft: 0
   scaredOfSubmarine: 0
@@ -157562,7 +157566,7 @@ MonoBehaviour:
   fleeSpeedMultiplier: 2.5
   fishCount: 0
   topY: -2
-  bottomY: -434
+  bottomY: -1120
   goal: {x: 0, y: 0, z: 0}
   routePointsLeft: 0
   scaredOfSubmarine: 0
@@ -158831,8 +158835,8 @@ MonoBehaviour:
   calmDistanceMultiplier: 1.6
   fleeSpeedMultiplier: 2.5
   fishCount: 0
-  topY: -2
-  bottomY: -434
+  topY: -519.75
+  bottomY: -1773.3334
   goal: {x: 0, y: 0, z: 0}
   routePointsLeft: 0
   scaredOfSubmarine: 0
@@ -158977,7 +158981,7 @@ MonoBehaviour:
   fleeSpeedMultiplier: 2.5
   fishCount: 0
   topY: -2
-  bottomY: -434
+  bottomY: -108.5
   goal: {x: 0, y: 0, z: 0}
   routePointsLeft: 0
   scaredOfSubmarine: 0
@@ -168221,7 +168225,7 @@ MonoBehaviour:
   novaIpAddress: localhost
   novaPort: 28360
   controlMode: 0
-  rigidBody: {fileID: 0}
+  rigidBody: {fileID: 5241839566692603116}
   motionCueingFactor: 1
   aAccelFilt: 0.95
   aQuatFilt: 0.92
@@ -168337,7 +168341,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: ab967627336b4fd5b8fbd21e11c13efa, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  rollVelocity: 7.57
+  rollVelocity: 0
   pitchVelocity: 0
   yawVelocity: 0
 --- !u!1 &5241839566692603123
@@ -168380,26 +168384,54 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 30bcfaeffefeb8d49adaa453e14dbc6a, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::SubmarineLocomotion
-  maxForwardSpeed: 5
-  maxReverseSpeed: 3.5
-  surgeAcceleration: 4
-  heaveSpeed: 3.5
-  swaySpeed: 2.5
-  linearWaterDrag: 1.5
-  angularWaterDrag: 3
+  cruiseTopSpeed: 10
+  launchAcceleration: 2.5
+  flankThrustMultiplier: 2.56
+  asternThrustFraction: 0.2
+  propSpoolTime: 1
+  heaveTopSpeed: 3
+  heaveAcceleration: 1
+  ballastResponseTime: 1.5
+  swayTopSpeed: 2
+  swayAcceleration: 1.2
+  swayResponseTime: 0.4
   maxYawRate: 45
   maxPitchRate: 35
   maxRollRate: 75
-  turnBankFactor: 0.35
-  idleCurrentIntensity: 1.8
-  speedJitterIntensity: 6.5
-  jitterFrequency: 14
+  yawResponseTime: 1
+  pitchResponseTime: 0.7
+  rollResponseTime: 0.6
+  lowSpeedAuthority: 0.3
+  fullAuthoritySpeed: 4
+  levelGain: 3
+  maxWheelieAngle: 12
+  wheelieFrequency: 3.2
+  wheelieDamping: 0.45
+  invertWheelie: 0
+  maxTurnBank: 10
+  propTorqueRoll: 1.5
+  bankFrequency: 2.5
+  bankDamping: 0.6
+  vibrationStrength: 1
+  idleCurrentAmp: 1.5
+  flowNoiseAmp: 10
+  propellerAmp: 6
+  cavitationAmp: 22
+  cavitationOnsetSpeed: 12
+  cavitationRamp: 4
+  waterSurfaceY: 0
+  cavitationDepthScale: 250
+  propBaseHz: 5
+  propMaxHz: 9
   hullRadius: 0.6
   bounceForce: 5
+  restitution: 0.5
   impactSpinMultiplier: 35
+  minImpactSpeed: 0.5
   collisionLayers:
     serializedVersion: 2
     m_Bits: 4294967295
+  triggersCauseImpact: 0
 --- !u!114 &5241839566692603127
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -168512,6 +168544,8 @@ MonoBehaviour:
   pingClip: {fileID: 8300000, guid: cbc09b3b88cf30e448d3eaed61ec9bca, type: 3}
   pingVolume: 0.6
   soundOnlyWhenDetected: 1
+  soundOnEveryPing: 1
+  echoVolume: 0.5
   lastPingDetections: 0
   waveMode: 
 --- !u!114 &5241839566692603130

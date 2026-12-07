@@ -149,6 +149,7 @@ public class SubmarineController : MonoBehaviour
 
     /// <summary>True for one physics step after the hull hits rock (for sounds / NOVA bumps later).</summary>
     public bool TouchingRock => touchingRock;
+    public void ReportImpact(float speed) => Impact?.Invoke(speed);
     /// <summary>
     /// Fired when the hull hits something: rock faster than 'impactSpeedThreshold' (the look-ahead check),
     /// or any physical bump (a fish or the megalodon swimming into it, scraping an object). The value is the impact speed (m/s).

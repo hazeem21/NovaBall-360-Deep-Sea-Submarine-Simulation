@@ -4,9 +4,12 @@ using UnityEngine.InputSystem;
 
 /// Runs the intro: fly the helicopter (HeliFlight, or the autopilot flies it) -> come down onto the Mana One pad ->
 /// fade into the submarine hanging on the crane claw -> press R to open the claw and drop into the sea -> dive.
+/// Optional: skip the helicopter part and go straight to the crane claw (button and / or F9, see "Skip helicopter").
 public class GameFlowManager : MonoBehaviour
 {
     public enum Stage { FlyingHelicopter, SwitchingToSub, HangingOnCrane, Dropping, Diving }
+
+    const string IntroSeenKey = "GameFlow_IntroSeen";
 
     [Header("Player")]
     [Tooltip("XR Origin (VR)")] public Transform player;
@@ -42,6 +45,18 @@ public class GameFlowManager : MonoBehaviour
     public HeliAutopilotApproach autopilot;
     [Tooltip("Seconds of hovering at the start (to look around) before the autopilot flies off.")]
     public float autopilotStartDelay = 3f;
+
+    [Header("Skip helicopter (straight to the crane claw)")]
+    [Tooltip("Master switch. Unticked: the player can never skip (no button, no F9).")]
+    public bool allowSkip = true;
+    [Tooltip("Ticked: skipping only becomes possible after the intro has been played through once on this PC, " +
+             "so a first-time player always sees it. Untick while you are testing.")]
+    public bool onlyAfterFirstPlay = true;
+    [Tooltip("Ticked: show the clickable 'Skip helicopter' button in the desktop window. " +
+             "Unticked: no button (F9 still works when skipping is allowed).")]
+    public bool showSkipButton = true;
+    [Tooltip("Keyboard shortcut to skip.")]
+    public Key skipKey = Key.F9;
 
     [Header("Submarine + crane")]
     [Tooltip("Submarine_Rig")] public Transform submarine;
@@ -83,8 +98,13 @@ public class GameFlowManager : MonoBehaviour
     Rigidbody subBody;
     bool subWasKinematic;
     bool autopilotLanded;
+    bool skipping;
 
     bool UsingAutopilot => useAutopilot && autopilot != null;
+
+    // True when the player is allowed to skip right now (setting + first-play rule).
+    public bool SkipAvailable =>
+        allowSkip && (!onlyAfterFirstPlay || PlayerPrefs.GetInt(IntroSeenKey, 0) == 1);
 
     void Awake()
     {
@@ -155,6 +175,7 @@ public class GameFlowManager : MonoBehaviour
             StartCoroutine(LandAndSwitchToSubmarine());
 
         var kb = Keyboard.current;
+        if (kb != null && kb[skipKey].wasPressedThisFrame) SkipToCrane();
         if (stage == Stage.HangingOnCrane && kb != null && kb.rKey.wasPressedThisFrame)
             StartCoroutine(ReleaseSubmarine());
     }
@@ -215,8 +236,60 @@ public class GameFlowManager : MonoBehaviour
         yield return new WaitForSeconds(0.5f);
         if (fader) yield return fader.FadeTo(0f);   // fade back in
         stage = Stage.HangingOnCrane;
+        MarkIntroSeen();                            // from now on this player may skip it
     }
 
+    // ================================================================== skip helicopter
+    // Jumps straight to the submarine hanging on the crane claw, with the same fade as the normal switch.
+    // Does nothing unless skipping is allowed (see "Skip helicopter" in the Inspector).
+    public void SkipToCrane()
+    {
+        if (skipping || !SkipAvailable) return;
+        if (stage != Stage.FlyingHelicopter && stage != Stage.SwitchingToSub) return;
+        skipping = true;
+        StopAllCoroutines();                        // autopilot start, landing, rotor spin-down
+        StartCoroutine(SkipRoutine());
+    }
+
+    IEnumerator SkipRoutine()
+    {
+        stage = Stage.SwitchingToSub;               // also stops the landing check in Update
+        heliFlight.enabled = false;
+        if (autopilot) autopilot.enabled = false;
+
+        if (fader) yield return fader.FadeTo(1f);
+        SitIn(subSeat);
+        SetAudio(OceanAudioManager.AudioMode.OnCrane);
+        yield return new WaitForSeconds(0.5f);
+        if (fader) yield return fader.FadeTo(0f);
+        stage = Stage.HangingOnCrane;
+    }
+
+    static void MarkIntroSeen()
+    {
+        PlayerPrefs.SetInt(IntroSeenKey, 1);
+        PlayerPrefs.Save();
+    }
+
+    // Right-click the component header in the Inspector: makes the next run behave like a first-time player.
+    [ContextMenu("Forget that the intro was played (lock skip again)")]
+    void ForgetIntroSeen()
+    {
+        PlayerPrefs.DeleteKey(IntroSeenKey);
+        PlayerPrefs.Save();
+        Debug.Log("[GameFlowManager] Intro marked as not played yet: skipping is locked until it is played through once.");
+    }
+
+    // The clickable button, in the desktop window only (not inside the VR headset).
+    void OnGUI()
+    {
+        if (!showSkipButton || skipping || stage != Stage.FlyingHelicopter || !SkipAvailable) return;
+        float scale = Mathf.Max(1f, Screen.height / 1080f);
+        GUI.matrix = Matrix4x4.Scale(new Vector3(scale, scale, 1f));
+        if (GUI.Button(new Rect(20, 20, 260, 40), "Skip helicopter (" + skipKey + ")")) SkipToCrane();
+    }
+
+    // ================================================================== crane drop
     IEnumerator SpinDownRotors()
     {
         if (!heliRotors) yield break;
