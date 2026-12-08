@@ -323,13 +323,12 @@ float3 lampAt(float3 p, float3 n, float3 V, float gloss, out float3 spec)
     return E;
 }
 
-// ---- clipping: inside the submarine cabin, and (optionally) above the sea surface
-// Every Abyssal shader feeds this into SV_ClipDistance0, so a negative value hides that part.
-float cabinClip(float3 wp)
+// ---- clipping: inside the submarine cabin and the dry rooms (no sea-level cut)
+// Negative inside the submarine cabin (OceanCabinMask.cs) or a dry room (OceanDryZones.cs).
+// The sea surface uses this one: it must never be drawn inside the cockpit, but its wave crests sit above y = 0.
+float dryClip(float3 wp)
 {
-    // Rock / plants poking out of the sea: the underwater lighting can't draw them in the open air
-    // (they would show as a flat blue band on the horizon), so they are cut off at the water line.
-    float water = _AG_ClipAboveWater > .5 ? -wp.y * agS() + .02 : 1e5;
+    float water = 1e5;
 
     // Kelp / rock inside the rooms of a building (OceanDryZones.cs, e.g. the ManaOne research centre)
     float3 w = agW(wp);
@@ -346,6 +345,17 @@ float cabinClip(float3 wp)
         / max(_OceanCabinHalfSize.xyz, 1e-3);
 
     return min(length(l) - 1., water);
+}
+
+// ---- clipping: inside the submarine cabin, and (optionally) above the sea surface
+// Every Abyssal shader feeds this into SV_ClipDistance0, so a negative value hides that part.
+float cabinClip(float3 wp)
+{
+    // Rock / plants poking out of the sea: the underwater lighting can't draw them in the open air
+    // (they would show as a flat blue band on the horizon), so they are cut off at the water line.
+    float water = _AG_ClipAboveWater > .5 ? -wp.y * agS() + .02 : 1e5;
+
+    return min(dryClip(wp), water);
 }
 
 // ---- hydrothermal vents

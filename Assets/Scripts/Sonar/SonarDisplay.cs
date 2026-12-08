@@ -380,6 +380,28 @@ public class SonarDisplay : MonoBehaviour
         for (int i = 1; i <= steps; i++) ListenBearing((lastBin + i) % BearingBins, fwd);
         lastBin = bin;
 
+        // The 46,000 screen cells are redrawn 20 times a second; the sweep line and ping ring still move every frame.
+        redrawTime += dt;
+        if (redrawTime >= 0.05f) { Redraw(redrawTime); redrawTime = 0f; }
+
+        // ping ring on screen (outgoing wave)
+        float ring = -1f;
+        if (pingStartTime >= 0f)
+        {
+            float rr = (Time.time - pingStartTime) * pingSpeed / range;
+            if (rr <= 1f) ring = rr; else pingStartTime = -1f;
+        }
+        if (mat != null)
+        {
+            mat.SetFloat("_Sweep", sweep);
+            mat.SetFloat("_PingRing", ring);
+        }
+    }
+
+    float redrawTime;
+
+    void Redraw(float dt)
+    {
         // active echoes fade, then the ones that have come back are painted
         float decay = Mathf.Exp(-dt / Mathf.Max(0.1f, echoFadeTime * 0.4f));
         for (int i = 0; i < active.Length; i++) active[i] *= decay;
@@ -390,14 +412,6 @@ public class SonarDisplay : MonoBehaviour
             pending.RemoveAt(i);
         }
 
-        // ping ring on screen (outgoing wave)
-        float ring = -1f;
-        if (pingStartTime >= 0f)
-        {
-            float rr = (Time.time - pingStartTime) * pingSpeed / range;
-            if (rr <= 1f) ring = rr; else pingStartTime = -1f;
-        }
-
         for (int i = 0; i < active.Length; i++)
         {
             pixels[i * 2] = (byte)Mathf.Clamp(Mathf.RoundToInt(active[i] * 255f), 0, 255);
@@ -405,11 +419,6 @@ public class SonarDisplay : MonoBehaviour
         }
         echoTex.SetPixelData(pixels, 0);
         echoTex.Apply(false);
-        if (mat != null)
-        {
-            mat.SetFloat("_Sweep", sweep);
-            mat.SetFloat("_PingRing", ring);
-        }
     }
 
     void Paint(PendingEcho e)

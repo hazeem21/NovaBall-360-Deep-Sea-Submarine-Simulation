@@ -117,6 +117,7 @@ Shader "Abyssal/Surface"
             float4 frag(v2f i) : SV_Target
             {
                 UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(i);
+                clip(dryClip(i.wp));   // no sea inside the submarine cabin or a dry room (OceanCabinMask / OceanDryZones)
                 float3 v = i.wp - camPos(); float d = length(v); float3 V = v / d;
                 float fl = ss(260., 60., d);
                 float2 s = (tex2D(_AG_Water, i.wp.xz / 13.).ba + tex2D(_AG_Water, i.wp.zx / 4.7 + .2).ba * .7 + tex2D(_AG_Water, i.wp.xz / 37. + .6).ba * .8) * fl;

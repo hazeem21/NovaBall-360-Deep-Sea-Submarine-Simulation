@@ -742,6 +742,10 @@ public class SubmarineController : MonoBehaviour
         }
     }
 
+    /// <summary>Something hit the hull without a physics collision (the megalodon): crash sound and other reactions.</summary>
+    // From Erika's TheMeg (7 Dec): her MegalodonChase calls ReportHit. Same job as ReportImpact above, kept under her name.
+    public void ReportHit(float speed) => Impact?.Invoke(speed);
+
     void OnCollisionEnter(Collision collision)
     {
         // Physical bumps (fish, megalodon, objects) – rock is usually caught earlier by the look-ahead check.

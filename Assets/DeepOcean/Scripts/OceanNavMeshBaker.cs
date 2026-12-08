@@ -26,7 +26,7 @@ public class OceanNavMeshBaker : MonoBehaviour
     public float voxelSize = 1f;
     [Tooltip("Steepest slope (degrees) the seabed may have to be part of the NavMesh.")]
     [Range(0f, 60f)] public float maxSlope = 60f;
-    [Tooltip("Also re-bake every this many seconds (the Abyssal Garden rock is built while the game starts).")]
+    [Tooltip("The first few times, also re-bake after this many seconds (the Abyssal Garden rock is built while the game starts).")]
     public float rebakeEvery = 30f;
 
     [Header("Read-only (for checking)")]
@@ -49,6 +49,7 @@ public class OceanNavMeshBaker : MonoBehaviour
     AsyncOperation operation;
     Vector3 lastCentre;
     bool hasBaked;
+    int goodBakes;
     float lastBakeTime, nextFind;
     readonly List<NavMeshBuildSource> sources = new List<NavMeshBuildSource>();
     readonly List<NavMeshBuildMarkup> markups = new List<NavMeshBuildMarkup>();
@@ -83,8 +84,9 @@ public class OceanNavMeshBaker : MonoBehaviour
 
         Vector3 moved = centre - lastCentre;
         bool farEnough = new Vector2(moved.x, moved.z).magnitude > rebakeDistance || Mathf.Abs(moved.y) > areaHeight * 0.25f;
-        // Retry soon while there was no rock yet (the world is still being built), and refresh now and then.
-        float wait = rockPiecesInLastBake == 0 ? 2f : rebakeEvery;
+        // Retry soon while there was no rock yet (the world is still being built), and refresh a few times.
+        // After a few good bakes only when the submarine has moved away: collecting the rock makes the game hitch.
+        float wait = rockPiecesInLastBake == 0 ? 2f : goodBakes < 3 ? rebakeEvery : float.MaxValue;
         if (hasBaked && !farEnough && Time.time - lastBakeTime < wait) return;
 
         Bake(centre);
@@ -95,10 +97,11 @@ public class OceanNavMeshBaker : MonoBehaviour
         var bounds = new Bounds(centre, new Vector3(areaSize, areaHeight, areaSize));
 
         sources.Clear();
-        NavMeshBuilder.CollectSources(bounds, ~0, NavMeshCollectGeometry.PhysicsColliders, 0, markups, sources);
+        NavMeshBuilder.CollectSources(bounds, ~OceanNav.SkipLayers, NavMeshCollectGeometry.PhysicsColliders, 0, markups, sources);
         // Only the seabed and rocks: leave out creatures and anything that moves (the submarine).
         sources.RemoveAll(s => s.component is Collider c && !OceanNav.IsObstacle(c));
         rockPiecesInLastBake = sources.Count;
+        if (sources.Count > 0) goodBakes++;
 
         NavMeshBuildSettings settings = NavMesh.GetSettingsByID(0);
         settings.agentRadius = 1f;

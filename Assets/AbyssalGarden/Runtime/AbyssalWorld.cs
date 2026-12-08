@@ -73,6 +73,9 @@ namespace AbyssalGarden
         [Header("Physics")]
         [Tooltip("Gives the fish schools, mantas, jellyfish and other creatures invisible Rigidbodies, so the submarine cannot pass through them.")]
         public bool creatureColliders = true;
+        [Tooltip("Makes the rocks, boulders, coral, sponges, chimneys, basalt, crystals and the wrecks solid near the submarine (a pool of invisible colliders), " +
+                 "so the submarine and the OceanViz fish bump into them. The seabed and cliffs are always solid.")]
+        public bool propColliders = true;
         [Tooltip("The Abyssal Garden's own simple anglerfish (dark shapes with a glowing lure). Off: replaced by the OceanViz 'Angler Fish' " +
                  "(Tools > OceanViz Fish > Add All Fish To Open Scene).")]
         public bool abyssalAnglers = false;
@@ -194,6 +197,8 @@ namespace AbyssalGarden
         {
             var creatureBodies = GetComponent<AbyssalCreatureColliders>();
             if (creatureBodies != null) creatureBodies.ClearAll();
+            var propBodies = GetComponent<AbyssalPropColliders>();
+            if (propBodies != null) propBodies.ClearAll();
 
             Ready = false;
             foreach (var l in layers) l.Dispose(); layers.Clear();
@@ -242,6 +247,11 @@ namespace AbyssalGarden
             UpdateWater(0);
             Shader.SetGlobalTexture("_AG_Detail", detailRT);
             Shader.SetGlobalTexture("_AG_Water", waterRT);
+
+            // The sea surface can be drawn from the first frame (seen from above, e.g. from the helicopter), long before
+            // the seabed is built. Until the seabed depth map exists, every point counts as open ocean (deep blue).
+            surfaceMat = Own(new Material(surfaceShader));
+            Shader.SetGlobalVector("_AG_MapST", new Vector4(1e9f, 1e9f, 1f, 1f));
 
             // 1. density
             Status = "Sculpting the seabed…"; Progress = 0.02f;
@@ -397,6 +407,23 @@ namespace AbyssalGarden
                 bodies.Add(AbyssalCreatureColliders.Kind.Jelly, W.Jellies, Ms["jelly"].bounds);
             }
 
+            // invisible colliders on the rocks, coral and other solid pieces near the submarine (they are GPU-drawn, no objects)
+            if (Application.isPlaying && propColliders)
+            {
+                var props = GetComponent<AbyssalPropColliders>();
+                if (props == null) props = gameObject.AddComponent<AbyssalPropColliders>();
+                props.Begin();
+                for (int i = 0; i < 3; i++) props.Add(W.Chunks[i], Ms["c" + i]);
+                for (int i = 3; i < 6; i++) props.Add(W.Chunks[i], Ms["c" + i + "L"]);   // the simpler far mesh: same shape, cheaper
+                for (int i = 0; i < 3; i++) props.Add(W.Props[i], Ms["sp" + i]);
+                props.Add(W.Props[3], Ms["co0L"]); props.Add(W.Props[4], Ms["co1L"]); props.Add(W.Props[5], Ms["tubes"]);
+                props.Add(W.Glass, Ms["glass"]); props.Add(W.Chimneys, Ms["chimney"]);
+                for (int i = 0; i < 3; i++) props.Add(W.Basalt[i], Ms["basalt" + i]);
+                for (int i = 0; i < 2; i++) props.Add(W.Crystals[i], Ms["crystal" + i]);
+                // the floating boulders, the whale fluke and the shipwreck (same names as the set pieces above)
+                for (int i = 0; i < 12; i++) if (solidNames[i] != null) props.Add(W.Solids[i], Ms[solidNames[i]]);
+            }
+
             // sprites
             void Sprite(List<float> d, int fpi, int kind, int verts)
             {
@@ -408,7 +435,7 @@ namespace AbyssalGarden
             Sprite(W.Bubbles, 8, 0, 6); Sprite(W.Glints, 8, 1, 6); Sprite(new List<float>(W.Snow), 4, 2, 6); Sprite(W.Smoke, 8, 3, 6); Sprite(W.Glows, 8, 4, 6);
             if (abyssalAnglers) Sprite(W.Anglers, 8, 5, 6);   // their glowing lures
             Sprite(W.Jellies, 8, 6, 480);                      // jellyfish tentacles (8 per jelly x 10 segments x 6 verts)
-            surfaceMat = Own(new Material(surfaceShader)); backdropMat = Own(new Material(backdropShader)); raysMat = Own(new Material(raysShader));
+            backdropMat = Own(new Material(backdropShader)); raysMat = Own(new Material(raysShader));
 
             Shader.SetGlobalTexture("_AG_Vol", volume);
             Shader.SetGlobalVector("_AG_VolMin", WorldContent.VolMin);
@@ -556,8 +583,9 @@ namespace AbyssalGarden
 
         void DrawFor(Camera cam)
         {
-            if (!Ready || cam == null) return;
+            if (cam == null) return;
             if (cam.cameraType == CameraType.Preview || cam.cameraType == CameraType.Reflection) return;
+            if (!Ready) { DrawEarlySurface(cam); return; }
             SyncOrigin();
             if (Time.frameCount != lastWaterFrame) { lastWaterFrame = Time.frameCount; UpdateWater(Now); }
             Shader.SetGlobalTexture("_AG_Detail", detailRT); Shader.SetGlobalTexture("_AG_Water", waterRT);
@@ -586,6 +614,22 @@ namespace AbyssalGarden
             }
             if (drawLightShafts && underwater)
                 Graphics.RenderPrimitives(new RenderParams(raysMat) { worldBounds = big, camera = cam, layer = layer, shadowCastingMode = ShadowCastingMode.Off, receiveShadows = false }, MeshTopology.Triangles, 3, 1);
+        }
+
+        // While the world is still being built: only the sea surface, and only for a camera above the water
+        // (the helicopter). So the sea is there from the first frame instead of popping in when the build ends.
+        void DrawEarlySurface(Camera cam)
+        {
+            if (!Building || !drawWaterSurface || surfaceMat == null || waterRT == null) return;
+            if (Layout.DesignY(cam.transform.position.y) < 0) return;   // underwater needs the finished world (light volume)
+            SyncOrigin();
+            if (Time.frameCount != lastWaterFrame) { lastWaterFrame = Time.frameCount; UpdateWater(Now); }
+            Shader.SetGlobalTexture("_AG_Detail", detailRT); Shader.SetGlobalTexture("_AG_Water", waterRT);
+            OceanAtmosphere.Apply(cam, Now, Det, false, 2.6f, VentLights);
+            Shader.SetGlobalFloat("_AG_ClipAboveWater", hideAboveWater ? 1f : 0f);
+            SetSurfaceLook();
+            var big = new Bounds(cam.transform.position, Vector3.one * 4000);
+            Graphics.RenderPrimitives(new RenderParams(surfaceMat) { worldBounds = big, camera = cam, layer = gameObject.layer, shadowCastingMode = ShadowCastingMode.Off, receiveShadows = false }, MeshTopology.Triangles, SurfaceCells * SurfaceCells * 6, 1);
         }
 
         // ---------------------------------------------------------------- moving the world

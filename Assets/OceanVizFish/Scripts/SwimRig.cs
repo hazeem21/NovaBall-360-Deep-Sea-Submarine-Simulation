@@ -148,11 +148,15 @@ public class SwimRig : MonoBehaviour
         float yawNow = (a.sqrMagnitude > 1e-6f && b.sqrMagnitude > 1e-6f) ? Vector3.SignedAngle(a, b, Vector3.up) / dt : 0f;
         float pitchNow = (Mathf.Asin(Mathf.Clamp(fwd.y, -1f, 1f)) - Mathf.Asin(Mathf.Clamp(lastForward.y, -1f, 1f))) * Mathf.Rad2Deg / dt;
         lastForward = fwd;
-        float k = 1f - Mathf.Exp(-dt / Mathf.Max(0.02f, turnSmoothing));
+        // Big animals settle into a turn more slowly (a 400 m body can't flick its tail left/right like a sardine).
+        float smoothing = turnSmoothing * Mathf.Clamp(BodyLength / 10f, 1f, 4f);
+        float k = 1f - Mathf.Exp(-dt / Mathf.Max(0.02f, smoothing));
         yawRate = Mathf.Lerp(yawRate, yawNow, k);
         pitchRate = Mathf.Lerp(pitchRate, pitchNow, k);
-        float turnMax = fish != null ? Mathf.Max(5f, fish.turnRate) : 60f;
+        // Bend by how hard it turns compared with the fastest it may turn NOW (hunting turns faster, giants slower).
+        float turnMax = fish != null ? Mathf.Max(5f, fish.TurnLimit) : 60f;
         float turn = Mathf.Clamp(yawRate / turnMax, -1f, 1f);
+        turn = Mathf.Sign(turn) * Mathf.Max(0f, Mathf.Abs(turn) - 0.1f) / 0.9f;   // ignore tiny turns: no tail flicker
         float climb = Mathf.Clamp(pitchRate / (turnMax * 0.5f), -1f, 1f);   // + = nose going up
 
         // --- Strokes per second from the speed (Strouhal), changed gradually so the rhythm never jumps ---
@@ -170,6 +174,8 @@ public class SwimRig : MonoBehaviour
         // --- Level of detail: off screen = nothing to draw; far away = fewer updates (the rhythm keeps going) ---
         if (bodyRenderer != null && !bodyRenderer.isVisible) return;
         int every = UpdateEvery();
+        // Far detail level (persistent world): bones every 4th frame at most (the guard below still keeps the stroke smooth).
+        if (fish != null && fish.School != null && fish.School.Lod >= 2) every = Mathf.Max(every, 4);
         // Never skip so many frames that a fast tail beat is drawn only a few times per stroke (that looks like
         // shaking): keep at least ~10 poses per stroke.
         float fps = 1f / Mathf.Max(0.001f, Time.smoothDeltaTime);

@@ -66,6 +66,17 @@ public class SubmarineLocomotion : MonoBehaviour
              "in FixedUpdate, which looks jerky because the sub MOVES every frame but TURNS only 50x a second.")]
     [SerializeField] bool smoothRotation = true;
 
+    [Header("Roll: auto-stabilise (zem, 8 Dec)")]
+    [Tooltip("OFF = the Roll rows in the F10 menu do nothing (they stay in the menu for now). ON = the pilot can roll again.")]
+    [SerializeField] bool allowManualRoll = false;
+    [Tooltip("ON = a gyro keeps the hull level side to side all the time (no Level button needed). " +
+             "Bumps and Megalodon hits still knock it over for a moment, then it rights itself.")]
+    [SerializeField] bool autoLevelRoll = true;
+    [Tooltip("How hard the auto-stabiliser pulls back to level. Bigger = snaps back faster.")]
+    [SerializeField] float autoLevelRollGain = 2f;
+    [Tooltip("ON = the hull leans a little into turns and from propeller torque (the old feel). OFF = stays flat.")]
+    [SerializeField] bool bankInTurns = false;
+
     // ---------------------------------------------------------------- SPEED FOR THE SCALED WORLD
     // The seabed world is 7x bigger than its original design (trench floor ~3,900 m down), so the
     // speeds above, which are real-submarine numbers, felt painfully slow. These multipliers are applied
@@ -137,6 +148,9 @@ public class SubmarineLocomotion : MonoBehaviour
 
     [Header("Hull collisions")]
     [SerializeField] float hullRadius = 0.6f;
+    [Tooltip("Use the sub's whole Box Collider for collisions (Erika's TheMeg change, 7 Dec), so the nose and tail stop at rock too. " +
+             "Off, or no Box Collider on this object = the old small sphere of Hull Radius at the centre.")]
+    [SerializeField] bool useHullBox = true;
     [SerializeField] float bounceForce = 5f;
     [Tooltip("Share of the impact speed that bounces back.")]
     [SerializeField] float restitution = 0.5f;
@@ -171,7 +185,7 @@ public class SubmarineLocomotion : MonoBehaviour
     float impactShockTimer;
     float noiseSeed, propPhase, flowPhase, cavPhase;
 
-    readonly RaycastHit[] hitBuffer = new RaycastHit[8];
+    readonly RaycastHit[] hitBuffer = new RaycastHit[32];   // 32: a whole-hull box cast can touch more things at once than a small sphere
 
     // Where Move() left the sub last frame. If something else moved it back (e.g. the surface limit in
     // SubmarineController.LateUpdate), the sub was BLOCKED and its stored speed in that direction is dropped.
@@ -271,7 +285,15 @@ public class SubmarineLocomotion : MonoBehaviour
 
         float targetYaw = rudder * YawRate * authority;
         float targetPitch = pitchIn * PitchRate * authority;
-        float targetRoll = rollIn * RollRate;
+        float targetRoll = allowManualRoll ? rollIn * RollRate : 0f;   // manual roll switched off = ignore the Roll rows
+
+        // AUTO-STABILISE ROLL: always steer the roll back to 0 (hull level side to side), like holding Level but
+        // only for roll. Same maths as the Level button below: the further it leans, the faster it turns back.
+        if (autoLevelRoll && !allowManualRoll)
+        {
+            float lean = Mathf.DeltaAngle(0f, transform.localEulerAngles.z) - rollOffset;   // real lean, without the visual bank
+            targetRoll = Mathf.Clamp(-lean * autoLevelRollGain, -RollRate, RollRate);
+        }
 
         if (SubControls.Held(SubControls.Level) || allStop)
         {
@@ -295,6 +317,7 @@ public class SubmarineLocomotion : MonoBehaviour
 
         float yawNorm = YawRate > 0.01f ? currentYawVel / YawRate : 0f;
         float bankTarget = -yawNorm * flow * maxTurnBank + propTorqueRoll * Mathf.Clamp(propLevel, -1f, 1f);
+        if (!bankInTurns) bankTarget = 0f;   // no lean into turns / from the propeller: the hull stays flat
         SpringStep(ref rollOffset, ref rollOffsetVel, bankTarget, bankFrequency, bankDamping, dt);
 
         // ---------------- 5. VIBRATION ----------------
@@ -394,6 +417,24 @@ public class SubmarineLocomotion : MonoBehaviour
     // The hull is inside collider c: move it straight out by the overlap amount (Unity measures it for us).
     void PushOutOf(Collider c)
     {
+        // Whole-hull box (Erika's TheMeg change): measure the overlap with the real hull shape.
+        BoxCollider box = HullBox();
+        if (box != null)
+        {
+            Transform bt = box.transform;
+            if (Physics.ComputePenetration(box, bt.position, bt.rotation,
+                                           c, c.transform.position, c.transform.rotation, out Vector3 boxOut, out float boxDepth))
+            {
+                // At most 2 m per step (from Erika's PushOutOfSolids), so a deep overlap eases out instead of jumping.
+                transform.position += Vector3.ClampMagnitude(boxOut * (boxDepth + 0.01f), 2f);
+                DropSpeedInto(boxOut);   // and stop pushing back in
+                if (warnedStuckIn.Add(c))
+                    Debug.LogWarning($"[SubmarineLocomotion] Hull was inside '{c.name}', pushed it out by {boxDepth:0.00} m.");
+            }
+            return;
+        }
+
+        // No box: the old way, with an invisible sphere the size of Hull Radius.
         if (hullProbe == null)
         {
             // Disabled collider: it takes no part in physics or triggers, but ComputePenetration can still use it.
@@ -426,6 +467,42 @@ public class SubmarineLocomotion : MonoBehaviour
         if (currentLocalVel.x * n.x < 0f) currentLocalVel.x *= 1f - Mathf.Abs(n.x);
     }
 
+    // ------------------------------------------------------------------ whole-hull box (from Erika's TheMeg, 7 Dec)
+    const float HullSkin = 0.05f;   // a 5 cm gap kept between hull and rock, so the box never starts a cast already touching
+    BoxCollider hullBox;
+    bool hullLooked;
+
+    // The Box Collider on the sub, if it can be used as the hull (enabled, solid, and Use Hull Box ticked).
+    BoxCollider HullBox()
+    {
+        if (!useHullBox) return null;
+        if (!hullLooked) { hullBox = GetComponent<BoxCollider>(); hullLooked = true; }
+        return hullBox != null && hullBox.enabled && !hullBox.isTrigger ? hullBox : null;
+    }
+
+    // Centre, half-size and rotation of the box in the world (scale included).
+    static void HullShape(BoxCollider box, out Vector3 centre, out Vector3 half, out Quaternion rot)
+    {
+        Transform t = box.transform;
+        Vector3 s = t.lossyScale;
+        centre = t.TransformPoint(box.center);
+        half = Vector3.Scale(box.size * 0.5f, new Vector3(Mathf.Abs(s.x), Mathf.Abs(s.y), Mathf.Abs(s.z)));
+        rot = t.rotation;
+    }
+
+    // Sweeps the hull along dir for dist metres and fills hitBuffer. Box when there is one, otherwise the old sphere.
+    int CastHull(Vector3 dir, float dist)
+    {
+        BoxCollider box = HullBox();
+        if (box == null)
+            return Physics.SphereCastNonAlloc(transform.position, hullRadius, dir, hitBuffer, dist,
+                                              collisionLayers, QueryTriggerInteraction.Ignore);
+        HullShape(box, out Vector3 c, out Vector3 half, out Quaternion rot);
+        half -= Vector3.one * HullSkin;                     // slightly smaller box...
+        return Physics.BoxCastNonAlloc(c, half, dir, hitBuffer, rot, dist + HullSkin,   // ...swept a skin further
+                                       collisionLayers, QueryTriggerInteraction.Ignore);
+    }
+
     void Move(float dt)
     {
         impactKnockbackVel *= Mathf.Exp(-3.5f * dt);
@@ -438,8 +515,7 @@ public class SubmarineLocomotion : MonoBehaviour
         if (dist > 0.0001f)
         {
             Vector3 dir = move / dist;
-            int n = Physics.SphereCastNonAlloc(transform.position, hullRadius, dir, hitBuffer, dist,
-                                               collisionLayers, QueryTriggerInteraction.Ignore);
+            int n = CastHull(dir, dist);   // whole-hull box, or the old sphere (see CastHull)
             int best = -1;
             float bestDist = float.MaxValue;
             for (int i = 0; i < n; i++)
@@ -501,6 +577,16 @@ public class SubmarineLocomotion : MonoBehaviour
         Vector3 normal = (transform.position - closest).normalized;
         if (normal == Vector3.zero) normal = -transform.forward;
         HandleHullImpact(closest, normal, Mathf.Max(SpeedMetersPerSecond, 2f));
+    }
+
+    /// <summary>
+    /// The megalodon rams the hull (called by Erika's MegalodonChase): the same shake and spin as hitting rock,
+    /// but it throws the submarine further. awayFromHit = the way the submarine is pushed.
+    /// </summary>
+    public void Rammed(Vector3 hitPoint, Vector3 awayFromHit, float pushSpeed)
+    {
+        HandleHullImpact(hitPoint, awayFromHit, pushSpeed);   // shake, spin, sound
+        impactKnockbackVel = awayFromHit * pushSpeed;         // then the big shove
     }
 
     void HandleHullImpact(Vector3 hitPoint, Vector3 hitNormal, float impactSpeed)

@@ -12,5 +12,5 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 398d398dd63b4bc8b93612ab390cd918, type: 3}
   m_Name: AbyssalWorldSettings
   m_EditorClassIdentifier: AbyssalGarden.Runtime::AbyssalGarden.AbyssalWorldSettings
-  worldScale: 7
+  worldScale: 5
   worldOrigin: {x: 0, y: 0, z: 0}

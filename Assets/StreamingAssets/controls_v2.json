@@ -4,7 +4,13 @@
         {
             "action": "Forward (main propeller ahead)",
             "slot": 0,
-            "path": "<Keyboard>/w",
+            "path": "<Keyboard>/1",
+            "processors": ""
+        },
+        {
+            "action": "Back (main propeller astern)",
+            "slot": 0,
+            "path": "<Keyboard>/2",
             "processors": ""
         },
         {

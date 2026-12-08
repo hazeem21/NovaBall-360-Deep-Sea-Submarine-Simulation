@@ -57,3 +57,14 @@ ExportedObj/
 .DS_Store
 Thumbs.db
 desktop.ini
+
+# Research helicopter preview screenshots (Tools > Intro > Research Helicopter)
+/HeliPreview/
+
+# Submarine cockpit preview screenshots (Tools > Deep Ocean > Submarine Cockpit)
+/SubPreview/
+
+# Asset cleanup holding area (moved-out assets and backups; not part of the project)
+/_CleanupReview/Assets/
+/_CleanupReview/Assets.meta
+/_CleanupReview/backup_*.zip

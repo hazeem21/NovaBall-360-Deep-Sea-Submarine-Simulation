@@ -76,7 +76,8 @@ public class HeliCollision : MonoBehaviour
         Bounds b = default;
         foreach (var mf in GetComponentsInChildren<MeshFilter>())
         {
-            if (!mf.sharedMesh || IsRotor(mf.transform)) continue;   // blades would make the box far too wide
+            // blades would make the box far too wide; the research details (antennas, lights, paint) are not the body
+            if (!mf.sharedMesh || IsRotor(mf.transform) || IsUnder(mf.transform, "ResearchUpgrade")) continue;
             Bounds mb = mf.sharedMesh.bounds;
             for (int i = 0; i < 8; i++)
             {
@@ -96,6 +97,13 @@ public class HeliCollision : MonoBehaviour
     {
         for (; t != null && t != transform; t = t.parent)
             if (t.name.Contains("Rotor")) return true;
+        return false;
+    }
+
+    bool IsUnder(Transform t, string name)
+    {
+        for (; t != null && t != transform; t = t.parent)
+            if (t.name == name) return true;
         return false;
     }
 }

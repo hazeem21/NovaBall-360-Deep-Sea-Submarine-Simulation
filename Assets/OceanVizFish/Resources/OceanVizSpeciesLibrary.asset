@@ -1,0 +1,704 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 17700dbc20af9d84dbcad596b77727c9, type: 3}
+  m_Name: OceanVizSpeciesLibrary
+  m_EditorClassIdentifier: Assembly-CSharp::OceanVizSpeciesLibrary
+  populationShare: 0.25
+  amount: 2
+  maxAnimals: 600
+  depthMargin: 25
+  areaRadius: 35
+  areaHalfHeight: 10
+  leftBehindDistance: 90
+  submarineClearance: 1
+  fishSize: 0.3
+  sizeVariation: 0.15
+  useNavMesh: 1
+  navCheckEvery: 4
+  spawnPerFrame: 4
+  checkInterval: 0.5
+  species:
+  - name: Angler Fish
+    prefab: {fileID: 6034501835684490185, guid: 5e80f66642c077043bc45b5ed3cc1b1e, type: 3}
+    minRealDepth: 1000
+    maxRealDepth: 4500
+    nearBottom: 0
+    crawler: 0
+    scale: 4.000001
+    maxPopulation: 12
+    fixedCount: 1
+    spawnClustering: 0.8
+    scaleMin: 0.85
+    scaleMax: 1.15
+    megalodon: 0
+    chaseSettings: 
+    enabled: 1
+  - name: Atlantic Blue Marlin
+    prefab: {fileID: 8991277244698006319, guid: 2208fbf6e481c1e4aa62182a565a28e6, type: 3}
+    minRealDepth: 0
+    maxRealDepth: 200
+    nearBottom: 0
+    crawler: 0
+    scale: 3.0645
+    maxPopulation: 20
+    fixedCount: 0
+    spawnClustering: 0.8
+    scaleMin: 0.45
+    scaleMax: 1.85
+    megalodon: 0
+    chaseSettings: 
+    enabled: 1
+  - name: Atlantic Bonito
+    prefab: {fileID: 6052388938749740981, guid: 1a59b383b3f99a54698400662e434599, type: 3}
+    minRealDepth: 0
+    maxRealDepth: 200
+    nearBottom: 0
+    crawler: 0
+    scale: 4.000001
+    maxPopulation: 1000
+    fixedCount: 0
+    spawnClustering: 0.8
+    scaleMin: 0.45
+    scaleMax: 1.85
+    megalodon: 0
+    chaseSettings: 
+    enabled: 1
+  - name: Atlantic Sailfish
+    prefab: {fileID: 2030134474793639630, guid: a1537605f77d84a47acf34693aff5a7c, type: 3}
+    minRealDepth: 0
+    maxRealDepth: 200
+    nearBottom: 0
+    crawler: 0
+    scale: 4.000001
+    maxPopulation: 100
+    fixedCount: 0
+    spawnClustering: 0.8
+    scaleMin: 0.45
+    scaleMax: 1.85
+    megalodon: 0
+    chaseSettings: 
+    enabled: 1
+  - name: Blue Shark
+    prefab: {fileID: 8849495624078140644, guid: 1efebe78333d1fa48bd8d3915812aee2, type: 3}
+    minRealDepth: 0
+    maxRealDepth: 400
+    nearBottom: 0
+    crawler: 0
+    scale: 4
+    maxPopulation: 10
+    fixedCount: 0
+    spawnClustering: 0.8
+    scaleMin: 0.45
+    scaleMax: 1.85
+    megalodon: 0
+    chaseSettings: 
+    enabled: 1
+  - name: Cod
+    prefab: {fileID: 7526828241315284061, guid: 7e484e4b416e8c345993e6e50de8f9eb, type: 3}
+    minRealDepth: 20
+    maxRealDepth: 600
+    nearBottom: 1
+    crawler: 0
+    scale: 4
+    maxPopulation: 2000
+    fixedCount: 0
+    spawnClustering: 0.8
+    scaleMin: 0.45
+    scaleMax: 1.85
+    megalodon: 0
+    chaseSettings: 
+    enabled: 1
+  - name: Common Bottlenose Dolphin
+    prefab: {fileID: 3159467082221705459, guid: fe8fbcd53269efc43ba24a996bb89623, type: 3}
+    minRealDepth: 0
+    maxRealDepth: 200
+    nearBottom: 0
+    crawler: 0
+    scale: 4
+    maxPopulation: 10
+    fixedCount: 0
+    spawnClustering: 0.8
+    scaleMin: 0.45
+    scaleMax: 1.85
+    megalodon: 0
+    chaseSettings: 
+    enabled: 1
+  - name: Common Cuttlefish
+    prefab: {fileID: 4254703378261490448, guid: 7d89b960ce2e656479d9d212ad415c71, type: 3}
+    minRealDepth: 0
+    maxRealDepth: 200
+    nearBottom: 1
+    crawler: 0
+    scale: 4.000001
+    maxPopulation: 10
+    fixedCount: 0
+    spawnClustering: 0.8
+    scaleMin: 0.45
+    scaleMax: 1.85
+    megalodon: 0
+    chaseSettings: 
+    enabled: 1
+  - name: Common Dentex
+    prefab: {fileID: 3422824128765032030, guid: 2ad411a0ebd0fd84791359f81d55e511, type: 3}
+    minRealDepth: 15
+    maxRealDepth: 200
+    nearBottom: 1
+    crawler: 0
+    scale: 4.0000005
+    maxPopulation: 1000
+    fixedCount: 0
+    spawnClustering: 0.8
+    scaleMin: 0.45
+    scaleMax: 1.85
+    megalodon: 0
+    chaseSettings: 
+    enabled: 1
+  - name: Common Dolphin
+    prefab: {fileID: 5995298495350222102, guid: f6fcef3d177f1ef418440cae1902fe53, type: 3}
+    minRealDepth: 0
+    maxRealDepth: 200
+    nearBottom: 0
+    crawler: 0
+    scale: 4.000001
+    maxPopulation: 10
+    fixedCount: 0
+    spawnClustering: 0.8
+    scaleMin: 0.45
+    scaleMax: 1.85
+    megalodon: 0
+    chaseSettings: 
+    enabled: 1
+  - name: Common Octopus
+    prefab: {fileID: 1240606475521396052, guid: 721beecfdaedfda4987c974604f918f6, type: 3}
+    minRealDepth: 0
+    maxRealDepth: 200
+    nearBottom: 1
+    crawler: 0
+    scale: 9.9235
+    maxPopulation: 10
+    fixedCount: 0
+    spawnClustering: 0.8
+    scaleMin: 0.45
+    scaleMax: 1.85
+    megalodon: 0
+    chaseSettings: 
+    enabled: 1
+  - name: Damselfish
+    prefab: {fileID: 25679662474953345, guid: a7fc7a4dba1f27849bdddd1132e2ff62, type: 3}
+    minRealDepth: 0
+    maxRealDepth: 50
+    nearBottom: 1
+    crawler: 0
+    scale: 4.0000005
+    maxPopulation: 100
+    fixedCount: 0
+    spawnClustering: 0.8
+    scaleMin: 0.45
+    scaleMax: 1.85
+    megalodon: 0
+    chaseSettings: 
+    enabled: 1
+  - name: Dungon
+    prefab: {fileID: 415572941886796980, guid: c34baf306e6c3b84b91b65ba0d95b0d6, type: 3}
+    minRealDepth: 0
+    maxRealDepth: 40
+    nearBottom: 1
+    crawler: 0
+    scale: 4.7682
+    maxPopulation: 20
+    fixedCount: 0
+    spawnClustering: 0.8
+    scaleMin: 0.45
+    scaleMax: 1.85
+    megalodon: 0
+    chaseSettings: 
+    enabled: 1
+  - name: European Anchovy
+    prefab: {fileID: 7775759956999624827, guid: 27a886b2482c1bd43ae99e04eecf64da, type: 3}
+    minRealDepth: 0
+    maxRealDepth: 150
+    nearBottom: 0
+    crawler: 0
+    scale: 4
+    maxPopulation: 2500
+    fixedCount: 0
+    spawnClustering: 0.5
+    scaleMin: 0.45
+    scaleMax: 1.85
+    megalodon: 0
+    chaseSettings: 
+    enabled: 1
+  - name: European Hake
+    prefab: {fileID: 1144521347243163132, guid: 9e47c4172a5795441b2ded3a971cf94d, type: 3}
+    minRealDepth: 70
+    maxRealDepth: 1000
+    nearBottom: 0
+    crawler: 0
+    scale: 4.000001
+    maxPopulation: 2500
+    fixedCount: 0
+    spawnClustering: 0.8
+    scaleMin: 0.45
+    scaleMax: 1.85
+    megalodon: 0
+    chaseSettings: 
+    enabled: 1
+  - name: European Pilchard
+    prefab: {fileID: 8881048584481344497, guid: e221c75146ebd6c40b0a24d48beff4a5, type: 3}
+    minRealDepth: 0
+    maxRealDepth: 100
+    nearBottom: 0
+    crawler: 0
+    scale: 4
+    maxPopulation: 2500
+    fixedCount: 0
+    spawnClustering: 0.8
+    scaleMin: 0.45
+    scaleMax: 1.85
+    megalodon: 0
+    chaseSettings: 
+    enabled: 1
+  - name: European Squid
+    prefab: {fileID: 6877501122681146645, guid: d035da5b846894140bd84d73ef8536aa, type: 3}
+    minRealDepth: 0
+    maxRealDepth: 500
+    nearBottom: 0
+    crawler: 0
+    scale: 4.0000005
+    maxPopulation: 10
+    fixedCount: 0
+    spawnClustering: 0.8
+    scaleMin: 0.45
+    scaleMax: 1.85
+    megalodon: 0
+    chaseSettings: 
+    enabled: 1
+  - name: Fin Whale
+    prefab: {fileID: 185108149557556460, guid: abdb0b941e6e4334598ad4f6d0ce092a, type: 3}
+    minRealDepth: 0
+    maxRealDepth: 400
+    nearBottom: 0
+    crawler: 0
+    scale: 1.4997
+    maxPopulation: 10
+    fixedCount: 0
+    spawnClustering: 0.8
+    scaleMin: 0.45
+    scaleMax: 1.85
+    megalodon: 0
+    chaseSettings: 
+    enabled: 1
+  - name: Giant Manta
+    prefab: {fileID: 2819044939558951611, guid: 73e6b7de421ee264a9e2f1dd921aad93, type: 3}
+    minRealDepth: 0
+    maxRealDepth: 400
+    nearBottom: 0
+    crawler: 0
+    scale: 1
+    maxPopulation: 2
+    fixedCount: 1
+    spawnClustering: 0.8
+    scaleMin: 0.85
+    scaleMax: 1.15
+    megalodon: 0
+    chaseSettings: 
+    enabled: 1
+  - name: Great White Shark
+    prefab: {fileID: 1680029278827685129, guid: 14b2be760872d624b91309f6efc2f1a6, type: 3}
+    minRealDepth: 0
+    maxRealDepth: 500
+    nearBottom: 0
+    crawler: 0
+    scale: 3.6343
+    maxPopulation: 2
+    fixedCount: 0
+    spawnClustering: 0.8
+    scaleMin: 0.45
+    scaleMax: 1.85
+    megalodon: 0
+    chaseSettings: 
+    enabled: 1
+  - name: Green Crab
+    prefab: {fileID: 8690749007703004726, guid: 806f9a3832cc73c44b9fe841675a29e4, type: 3}
+    minRealDepth: 0
+    maxRealDepth: 60
+    nearBottom: 1
+    crawler: 1
+    scale: 4
+    maxPopulation: 100
+    fixedCount: 0
+    spawnClustering: 0.8
+    scaleMin: 0.45
+    scaleMax: 1.85
+    megalodon: 0
+    chaseSettings: 
+    enabled: 1
+  - name: Grouper
+    prefab: {fileID: 157615250730206819, guid: 9b26994e23e3c244a8cd7197fc570001, type: 3}
+    minRealDepth: 10
+    maxRealDepth: 300
+    nearBottom: 1
+    crawler: 0
+    scale: 4
+    maxPopulation: 1000
+    fixedCount: 0
+    spawnClustering: 0.8
+    scaleMin: 0.45
+    scaleMax: 1.85
+    megalodon: 0
+    chaseSettings: 
+    enabled: 1
+  - name: Hawksbill Sea Turtle
+    prefab: {fileID: 8651896312835595255, guid: be742f0a66fb9bc4db037ce456c5d3ee, type: 3}
+    minRealDepth: 0
+    maxRealDepth: 50
+    nearBottom: 0
+    crawler: 0
+    scale: 1
+    maxPopulation: 3
+    fixedCount: 1
+    spawnClustering: 0.8
+    scaleMin: 0.85
+    scaleMax: 1.15
+    megalodon: 0
+    chaseSettings: 
+    enabled: 1
+  - name: Jellyfish
+    prefab: {fileID: 6143426870235853666, guid: e867f405b4e99dd4fa87fc72ea710b02, type: 3}
+    minRealDepth: 0
+    maxRealDepth: 1000
+    nearBottom: 0
+    crawler: 0
+    scale: 1
+    maxPopulation: 18
+    fixedCount: 1
+    spawnClustering: 0.8
+    scaleMin: 0.85
+    scaleMax: 1.15
+    megalodon: 0
+    chaseSettings: 
+    enabled: 1
+  - name: Kraken
+    prefab: {fileID: 3552915828019573568, guid: 9f56aefd46b38ae42882ab42aded8a2e, type: 3}
+    minRealDepth: 1500
+    maxRealDepth: 5000
+    nearBottom: 0
+    crawler: 0
+    scale: 1
+    maxPopulation: 1
+    fixedCount: 1
+    spawnClustering: 0.8
+    scaleMin: 0.85
+    scaleMax: 1.15
+    megalodon: 0
+    chaseSettings: 
+    enabled: 1
+  - name: Little Tunny
+    prefab: {fileID: 1740739255720506908, guid: 8af569e4389640a4198fa3742f69e69c, type: 3}
+    minRealDepth: 0
+    maxRealDepth: 150
+    nearBottom: 0
+    crawler: 0
+    scale: 4
+    maxPopulation: 1000
+    fixedCount: 0
+    spawnClustering: 0.8
+    scaleMin: 0.45
+    scaleMax: 1.85
+    megalodon: 0
+    chaseSettings: 
+    enabled: 1
+  - name: Loggerhead Sea Turtle
+    prefab: {fileID: 5941988442223816142, guid: 2a841dc5e31f94c46b78951e5c82ad32, type: 3}
+    minRealDepth: 0
+    maxRealDepth: 200
+    nearBottom: 0
+    crawler: 0
+    scale: 4.0000005
+    maxPopulation: 10
+    fixedCount: 0
+    spawnClustering: 0.8
+    scaleMin: 0.45
+    scaleMax: 1.85
+    megalodon: 0
+    chaseSettings: 
+    enabled: 1
+  - name: Mahi Mahi
+    prefab: {fileID: 2090512081562511623, guid: c5c41e0ae494c6542b3a682941735884, type: 3}
+    minRealDepth: 0
+    maxRealDepth: 85
+    nearBottom: 0
+    crawler: 0
+    scale: 4
+    maxPopulation: 100
+    fixedCount: 0
+    spawnClustering: 0.8
+    scaleMin: 0.45
+    scaleMax: 1.85
+    megalodon: 0
+    chaseSettings: 
+    enabled: 1
+  - name: Manta Ray
+    prefab: {fileID: 4157084455826855157, guid: f5ba621a7a8a34c4b8b762df668ce52d, type: 3}
+    minRealDepth: 0
+    maxRealDepth: 400
+    nearBottom: 0
+    crawler: 0
+    scale: 2.3405
+    maxPopulation: 4
+    fixedCount: 0
+    spawnClustering: 0.8
+    scaleMin: 0.45
+    scaleMax: 1.85
+    megalodon: 0
+    chaseSettings: 
+    enabled: 1
+  - name: Mediterranean Parrotfish
+    prefab: {fileID: 5632304936237475629, guid: d439ba225d7e4064698b588758cfe349, type: 3}
+    minRealDepth: 0
+    maxRealDepth: 50
+    nearBottom: 1
+    crawler: 0
+    scale: 4
+    maxPopulation: 100
+    fixedCount: 0
+    spawnClustering: 0.8
+    scaleMin: 0.45
+    scaleMax: 1.85
+    megalodon: 0
+    chaseSettings: 
+    enabled: 1
+  - name: Megalodon
+    prefab: {fileID: 3806585091361410219, guid: ee6201178d4da9142a8202acfb2153d1, type: 3}
+    minRealDepth: 1000
+    maxRealDepth: 11000
+    nearBottom: 0
+    crawler: 0
+    scale: 4.3364
+    maxPopulation: 2
+    fixedCount: 1
+    spawnClustering: 0.8
+    scaleMin: 0.45
+    scaleMax: 1.85
+    megalodon: 1
+    chaseSettings: 
+    enabled: 1
+  - name: Monk Seal
+    prefab: {fileID: 184163087146247697, guid: 426d8627071656a4f8b8d09f2b35e45c, type: 3}
+    minRealDepth: 0
+    maxRealDepth: 250
+    nearBottom: 0
+    crawler: 0
+    scale: 4.0000005
+    maxPopulation: 10
+    fixedCount: 0
+    spawnClustering: 0.8
+    scaleMin: 0.45
+    scaleMax: 1.85
+    megalodon: 0
+    chaseSettings: 
+    enabled: 1
+  - name: Mosasaurus
+    prefab: {fileID: 6727737673909635613, guid: f43ec35d7000e384191be13fbc9e7853, type: 3}
+    minRealDepth: 300
+    maxRealDepth: 3000
+    nearBottom: 0
+    crawler: 0
+    scale: 1.7036
+    maxPopulation: 2
+    fixedCount: 1
+    spawnClustering: 0.8
+    scaleMin: 0.85
+    scaleMax: 1.15
+    megalodon: 0
+    chaseSettings: 
+    enabled: 1
+  - name: Myctophids
+    prefab: {fileID: 7149314480160715766, guid: 68690b73cdd6e324aa2aa2c102755f22, type: 3}
+    minRealDepth: 200
+    maxRealDepth: 1500
+    nearBottom: 0
+    crawler: 0
+    scale: 4
+    maxPopulation: 500
+    fixedCount: 0
+    spawnClustering: 0.8
+    scaleMin: 0.45
+    scaleMax: 1.85
+    megalodon: 0
+    chaseSettings: 
+    enabled: 1
+  - name: Ocean Sunfish
+    prefab: {fileID: 1735966286547489992, guid: 322be2efc8435be42a69ea75c0136544, type: 3}
+    minRealDepth: 0
+    maxRealDepth: 600
+    nearBottom: 0
+    crawler: 0
+    scale: 3.2091
+    maxPopulation: 10
+    fixedCount: 0
+    spawnClustering: 0.8
+    scaleMin: 0.45
+    scaleMax: 1.85
+    megalodon: 0
+    chaseSettings: 
+    enabled: 1
+  - name: Orca
+    prefab: {fileID: 4838040212369643837, guid: af3fde57a8df5ac4ea137ef31f17c79f, type: 3}
+    minRealDepth: 0
+    maxRealDepth: 300
+    nearBottom: 0
+    crawler: 0
+    scale: 2.1967
+    maxPopulation: 8
+    fixedCount: 1
+    spawnClustering: 0.8
+    scaleMin: 0.85
+    scaleMax: 1.15
+    megalodon: 0
+    chaseSettings: 
+    enabled: 1
+  - name: Pacific Viperfish
+    prefab: {fileID: 5542839670611114042, guid: ab8e78155a5579d44b3487243e470daf, type: 3}
+    minRealDepth: 200
+    maxRealDepth: 4400
+    nearBottom: 0
+    crawler: 0
+    scale: 1
+    maxPopulation: 4
+    fixedCount: 1
+    spawnClustering: 0.8
+    scaleMin: 0.85
+    scaleMax: 1.15
+    megalodon: 0
+    chaseSettings: 
+    enabled: 1
+  - name: Pliosaurus
+    prefab: {fileID: 9087003298908938627, guid: 45c60e4fb4cb74d4b8e47b73445773e8, type: 3}
+    minRealDepth: 300
+    maxRealDepth: 3000
+    nearBottom: 0
+    crawler: 0
+    scale: 2.2173
+    maxPopulation: 2
+    fixedCount: 1
+    spawnClustering: 0.8
+    scaleMin: 0.85
+    scaleMax: 1.15
+    megalodon: 0
+    chaseSettings: 
+    enabled: 1
+  - name: Red Mullet
+    prefab: {fileID: 5558669657838233176, guid: 21c0af33b14a71d439d248c89b59204a, type: 3}
+    minRealDepth: 10
+    maxRealDepth: 300
+    nearBottom: 1
+    crawler: 0
+    scale: 4
+    maxPopulation: 2500
+    fixedCount: 0
+    spawnClustering: 0.8
+    scaleMin: 0.45
+    scaleMax: 1.85
+    megalodon: 0
+    chaseSettings: 
+    enabled: 1
+  - name: Sea Bass
+    prefab: {fileID: 3837333167177168587, guid: e6c67394254d53544888687242a4a839, type: 3}
+    minRealDepth: 0
+    maxRealDepth: 100
+    nearBottom: 0
+    crawler: 0
+    scale: 4.0000005
+    maxPopulation: 2000
+    fixedCount: 0
+    spawnClustering: 0.8
+    scaleMin: 0.45
+    scaleMax: 1.85
+    megalodon: 0
+    chaseSettings: 
+    enabled: 1
+  - name: Shortfin Mako
+    prefab: {fileID: 4241750281473734165, guid: 8705c96d7929807488aaba2f810c0f49, type: 3}
+    minRealDepth: 0
+    maxRealDepth: 500
+    nearBottom: 0
+    crawler: 0
+    scale: 4
+    maxPopulation: 10
+    fixedCount: 0
+    spawnClustering: 0.8
+    scaleMin: 0.45
+    scaleMax: 1.85
+    megalodon: 0
+    chaseSettings: 
+    enabled: 1
+  - name: Striped Dolphin
+    prefab: {fileID: 2436930219547479882, guid: 29f9a2cbe576ca548bcf2be576ca5d0f, type: 3}
+    minRealDepth: 0
+    maxRealDepth: 300
+    nearBottom: 0
+    crawler: 0
+    scale: 5.266833
+    maxPopulation: 10
+    fixedCount: 0
+    spawnClustering: 0.8
+    scaleMin: 0.45
+    scaleMax: 1.85
+    megalodon: 0
+    chaseSettings: 
+    enabled: 1
+  - name: Swordfish
+    prefab: {fileID: 3034540432949224777, guid: e16332abbd98bca47992db67111fafff, type: 3}
+    minRealDepth: 0
+    maxRealDepth: 800
+    nearBottom: 0
+    crawler: 0
+    scale: 4.0000005
+    maxPopulation: 10
+    fixedCount: 0
+    spawnClustering: 0.8
+    scaleMin: 0.45
+    scaleMax: 1.85
+    megalodon: 0
+    chaseSettings: 
+    enabled: 1
+  - name: Thresher Shark
+    prefab: {fileID: 4622714554104821538, guid: 1ade828da46d86c418401d3555786182, type: 3}
+    minRealDepth: 0
+    maxRealDepth: 500
+    nearBottom: 0
+    crawler: 0
+    scale: 4.4492
+    maxPopulation: 10
+    fixedCount: 0
+    spawnClustering: 0.8
+    scaleMin: 0.45
+    scaleMax: 1.85
+    megalodon: 0
+    chaseSettings: 
+    enabled: 1
+  - name: Whale Shark
+    prefab: {fileID: 8067664263129280768, guid: 3c289c591ce0aa4448a5e704e135b66e, type: 3}
+    minRealDepth: 0
+    maxRealDepth: 300
+    nearBottom: 0
+    crawler: 0
+    scale: 3.4024
+    maxPopulation: 10
+    fixedCount: 0
+    spawnClustering: 0.8
+    scaleMin: 0.45
+    scaleMax: 1.85
+    megalodon: 0
+    chaseSettings: 
+    enabled: 1
