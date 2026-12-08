@@ -66,6 +66,27 @@ public class SubmarineLocomotion : MonoBehaviour
              "in FixedUpdate, which looks jerky because the sub MOVES every frame but TURNS only 50x a second.")]
     [SerializeField] bool smoothRotation = true;
 
+    [Header("Auto buoyancy trim (works by itself, no key needed)")]
+    [Tooltip("ON = whenever you are NOT pitching / rolling, the hull slowly rights itself like a buoyant body. " +
+             "The Level (L) key is untouched and still works as before; it simply takes over while held.")]
+    [SerializeField] bool autoBuoyancyTrim = true;
+    [Tooltip("Spring speed in rad/s. Higher = rights itself faster. ~1.1 = a heavy hull, a few seconds to settle.")]
+    [SerializeField] float trimFrequency = 1.1f;
+    [Tooltip("Below 1 the hull overshoots a little and rocks back, like a real boat. 1 = dead calm. 0.45-0.6 feels natural.")]
+    [SerializeField, Range(0.1f, 1.5f)] float trimDamping = 0.5f;
+    [Tooltip("Max deg/s the trim motion may reach.")]
+    [SerializeField] float maxTrimRate = 35f;
+    [Tooltip("Seconds after you let go of pitch / roll before the trim fades in (so it never fights your steering).")]
+    [SerializeField] float trimEngageTime = 1.0f;
+    [Tooltip("The hull never rests perfectly still: it hovers around upright by up to this many degrees (pitch).")]
+    [SerializeField] float restWobblePitch = 1.2f;
+    [Tooltip("Same for roll, in degrees.")]
+    [SerializeField] float restWobbleRoll = 1.8f;
+    [Tooltip("How fast the wobble drifts (bigger = more restless).")]
+    [SerializeField] float restWobbleSpeed = 0.35f;
+    [Tooltip("Gentle up/down bobbing (m/s) while the trim is active. 0 = off.")]
+    [SerializeField] float restBobSpeed = 0.12f;
+
     // ---------------------------------------------------------------- SPEED FOR THE SCALED WORLD
     // The seabed world is 7x bigger than its original design (trench floor ~3,900 m down), so the
     // speeds above, which are real-submarine numbers, felt painfully slow. These multipliers are applied
@@ -168,6 +189,9 @@ public class SubmarineLocomotion : MonoBehaviour
     float rollOffset, rollOffsetVel;
 
     bool allStop;
+    float trimBlend;                     // 0..1, eases the auto trim in and out
+    float trimPitchVel, trimRollVel;     // deg/s from the trim springs
+    float bobVel;                        // m/s, vertical buoyancy bob
     float impactShockTimer;
     float noiseSeed, propPhase, flowPhase, cavPhase;
 
@@ -283,6 +307,43 @@ public class SubmarineLocomotion : MonoBehaviour
             targetRoll = Mathf.Clamp(-rollBase * levelGain, -RollRate, RollRate);
         }
 
+        // ---- AUTO BUOYANCY TRIM (automatic) ----
+        // A buoyant hull has its centre of buoyancy above its centre of gravity, so any tilt makes a restoring
+        // torque: a spring toward upright with LOW damping, so it overshoots and rocks back a little. The
+        // target itself drifts by a degree or two (swell), so the sub never freezes. It only acts while the
+        // pilot is not pitching / rolling and Level (L) / All Stop are not active, so it never fights them.
+        bool pilotSteering = Mathf.Abs(pitchIn) > 0.05f || Mathf.Abs(rollIn) > 0.05f;
+        bool levelActive = SubControls.Held(SubControls.Level) || allStop;
+        bool trimOn = autoBuoyancyTrim && !pilotSteering && !levelActive;
+        trimBlend = Smooth(trimBlend, trimOn ? 1f : 0f, trimOn ? trimEngageTime : 0.15f, dt);
+
+        if (trimBlend > 0.001f)
+        {
+            // Real hull angles (same convention as the Rotator's euler angles), minus the virtual wheelie / bank.
+            Vector3 upLocal = transform.InverseTransformDirection(Vector3.up);
+            float hullPitch = Mathf.Asin(Mathf.Clamp(-upLocal.z, -1f, 1f)) * Mathf.Rad2Deg - pitchOffset;
+            float hullRoll = Mathf.Atan2(upLocal.x, upLocal.y) * Mathf.Rad2Deg - rollOffset;
+
+            float t = Time.time * restWobbleSpeed;
+            float pitchGoal = N(30f, t) * restWobblePitch;
+            float rollGoal = N(31f, t * 1.3f) * restWobbleRoll;
+            float w = trimFrequency;
+            trimPitchVel += (w * w * (pitchGoal - hullPitch) * trimBlend - 2f * trimDamping * w * trimPitchVel) * dt;
+            trimRollVel += (w * w * (rollGoal - hullRoll) * trimBlend - 2f * trimDamping * w * trimRollVel) * dt;
+            trimPitchVel = Mathf.Clamp(trimPitchVel, -maxTrimRate, maxTrimRate);
+            trimRollVel = Mathf.Clamp(trimRollVel, -maxTrimRate, maxTrimRate);
+        }
+        else
+        {
+            // Trim off: its motion fades out by itself instead of stopping dead.
+            float fade = Mathf.Exp(-dt / 0.4f);
+            trimPitchVel *= fade;
+            trimRollVel *= fade;
+        }
+        // Slow vertical bob, like a neutrally buoyant hull on a swell.
+        float bobTarget = (Mathf.Sin(Time.time * 0.9f) * restBobSpeed + N(32f, Time.time * 0.3f) * restBobSpeed * 0.5f) * trimBlend;
+        bobVel = Smooth(bobVel, bobTarget, 0.8f, dt);
+
         currentYawVel = Smooth(currentYawVel, targetYaw, Resp(yawResponseTime), dt);
         currentPitchVel = Smooth(currentPitchVel, targetPitch, Resp(pitchResponseTime), dt);
         currentRollVel = Smooth(currentRollVel, targetRoll, Resp(rollResponseTime), dt);
@@ -303,9 +364,9 @@ public class SubmarineLocomotion : MonoBehaviour
 
         // ---------------- 6. WRITE TO ROTATOR ----------------
         // The Rotator integrates these as deg/s. The offset velocities integrate to the virtual angles above.
-        float pitchRate = currentPitchVel + pitchOffsetVel + vib.x;   // deg/s
+        float pitchRate = currentPitchVel + pitchOffsetVel + trimPitchVel + vib.x;   // deg/s
         float yawRate = currentYawVel + vib.y;
-        float rollRate = currentRollVel + rollOffsetVel + vib.z;
+        float rollRate = currentRollVel + rollOffsetVel + trimRollVel + vib.z;
         if (smoothRotation)
         {
             // Turn here, every frame, with exactly the Rotator's own maths (Rotate in local space, deg/s * time).
@@ -431,7 +492,7 @@ public class SubmarineLocomotion : MonoBehaviour
         impactKnockbackVel *= Mathf.Exp(-3.5f * dt);
 
         Vector3 vel = MovementFrame() * new Vector3(currentLocalVel.x, 0f, currentLocalVel.z)
-                      + Vector3.up * currentWorldHeave + impactKnockbackVel;
+                      + Vector3.up * (currentWorldHeave + bobVel) + impactKnockbackVel;
         Vector3 move = vel * dt;
         float dist = move.magnitude;
 
