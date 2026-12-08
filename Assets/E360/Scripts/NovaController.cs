@@ -106,11 +106,14 @@ namespace Eight360.SDK
 
         private void TryActivate()
         {
+            novaIpAddress = PlayerPrefs.GetString("NovaIP","base-0009.nova");
+
             remoteEndPoint = GetRemoteEndpoint(novaIpAddress, novaPort);
             Debug.Log("Sending NOVA Control messages to " + remoteEndPoint.Address + " : " + remoteEndPoint.Port);
             client = new UdpClient(remoteEndPoint.AddressFamily);
             sequenceNumber = 0;
             active = true;
+            PlayerPrefs.SetString("NovaIP", novaIpAddress);
         }
 
         public void SetRigidBody(Rigidbody rb)
