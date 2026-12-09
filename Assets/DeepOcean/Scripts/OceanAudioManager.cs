@@ -16,6 +16,9 @@ using UnityEngine;
 ///   TWILIGHT / DEEP    -> "haunting whale" - rare, distant, eerie whale song from 200 m to 4,000 m
 ///   HITTING / BUMPED   -> "collision" when the submarine hits rock or anything else, or a fish / the megalodon
 ///                         bumps into it (louder for harder hits)
+///   GOING DEEP         -> "pressure" loop: the sea squeezes the hull, louder the deeper you are
+///   TOO MANY BANGS     -> hard hits (megalodon, rock) close together: the glass cracks ("cracking") and the "emergency"
+///                         alarm starts. The deeper you are, the fewer bangs it takes. The glass stays cracked (see Glass Repairs At Surface).
 ///
 /// INTRO STAGES (switched by GameFlowManager through SetMode):
 ///   Helicopter        -> ONLY "helicopter sound" + "air traffic talking" radio in the headset, nothing else
@@ -75,6 +78,12 @@ public class OceanAudioManager : MonoBehaviour
     public AudioClip whaleSound;
     public AudioClip hauntingWhale;
     public AudioClip collision;
+    [Tooltip("Loop: the hull groaning under the deep water's pressure.")]
+    public AudioClip pressure;
+    [Tooltip("Plays when the glass cracks.")]
+    public AudioClip cracking;
+    [Tooltip("Loop: the alarm after the glass has cracked.")]
+    public AudioClip emergency;
 
     [Header("Volumes")]
     [Range(0f, 1f)] public float wavesVolume = 0.8f;
@@ -137,7 +146,36 @@ public class OceanAudioManager : MonoBehaviour
     [Tooltip("Minimum seconds between two collision sounds (stops it repeating while scraping along rock).")]
     public float collisionCooldown = 1.2f;
 
+    [Header("Hull pressure (depths in metres, as on the depth gauge)")]
+    [Range(0f, 1f)] public float pressureVolume = 0.8f;
+    [Tooltip("The pressure sound starts at this depth...")]
+    public float pressureStartDepth = 1000f;
+    [Tooltip("...and is at full volume from this depth.")]
+    public float pressureFullDepth = 6000f;
+
+    [Header("Cracking glass and emergency alarm")]
+    [Range(0f, 1f)] public float crackingVolume = 1f;
+    [Range(0f, 1f)] public float emergencyVolume = 0.6f;
+    [Tooltip("Hits at least this hard (m/s) count as a bang. The megalodon hits with 8. Small bumps don't count.")]
+    public float bangSpeed = 3f;
+    [Tooltip("A bang is forgotten after this many seconds.")]
+    public float bangMemory = 60f;
+    [Tooltip("Bangs needed to crack the glass in shallow water...")]
+    public int bangsToCrack = 5;
+    [Tooltip("...and at full pressure (Pressure Full Depth).")]
+    public int bangsToCrackDeep = 2;
+    [Tooltip("The alarm stops this many seconds after the last bang (or when you surface).")]
+    public float emergencyTime = 30f;
+    [Tooltip("Cracked glass deep down keeps cracking: seconds between the cracks.")]
+    public Vector2 crackAgainInterval = new Vector2(20f, 40f);
+    [Tooltip("ON: the glass is whole again when you surface. OFF: it stays cracked until you press Play again.")]
+    public bool glassRepairsAtSurface = false;
+
     [Header("Read-only (for checking)")]
+    [SerializeField] float gaugeDepth;
+    [SerializeField] int recentBangs;
+    [SerializeField] bool glassCracked;
+    [SerializeField] bool emergencyOn;
     [SerializeField] bool isSubmerged;
     [SerializeField] float depthMetres;
     [SerializeField] float descentSpeed;
@@ -145,7 +183,10 @@ public class OceanAudioManager : MonoBehaviour
     // Audio sources created at start
     AudioSource wavesSource, underwaterSource, sinkingSource, oneShotSource, creatureSource;
     AudioSource helicopterSource, airTrafficSource, craneSource, landingTalkSource;
+    AudioSource pressureSource, crackSource, emergencySource;
     AudioLowPassFilter underwaterFilter;
+    readonly System.Collections.Generic.List<float> bangs = new System.Collections.Generic.List<float>();   // when they happened
+    float lastBangTime = -999f, nextCrackTime;
 
     bool InHelicopter => mode == AudioMode.Helicopter || mode == AudioMode.HelicopterLanded;
 
@@ -196,6 +237,10 @@ public class OceanAudioManager : MonoBehaviour
 
         helicopterSource = CreateSource("Audio_Helicopter", helicopterSound, loop: true);
         airTrafficSource = CreateSource("Audio_AirTraffic", airTrafficTalking, loop: true);
+        pressureSource   = CreateSource("Audio_Pressure", pressure, loop: true);
+        crackSource      = CreateSource("Audio_Cracking", null, loop: false);
+        emergencySource  = CreateSource("Audio_Emergency", emergency, loop: true);
+        crackSource.volume = 1f;
         craneSource      = CreateSource("Audio_InsideCrane", insideCrane, loop: true);
         landingTalkSource = CreateSource("Audio_LandingTalking", landingTalking, loop: false);
 
@@ -226,9 +271,13 @@ public class OceanAudioManager : MonoBehaviour
         if (submarine != null) submarine.Impact -= OnSubmarineImpact;
     }
 
+    /// <summary>Plays the collision sound for something other than the submarine (the helicopter).</summary>
+    public void PlayImpact(float impactSpeed) => OnSubmarineImpact(impactSpeed);
+
     /// <summary>Plays the collision sound; harder hits are louder. A cooldown stops it spamming while scraping.</summary>
     void OnSubmarineImpact(float impactSpeed)
     {
+        CountBang(impactSpeed);
         if (collision == null || oneShotSource == null) return;
         if (impactSpeed < minImpactSpeed) return;
         if (Time.time - lastCollisionTime < collisionCooldown) return;
@@ -237,6 +286,88 @@ public class OceanAudioManager : MonoBehaviour
         if (impactSpeed < minImpactSpeed) return;
         float strength = Mathf.InverseLerp(minImpactSpeed, fullImpactSpeed, impactSpeed);
         oneShotSource.PlayOneShot(collision, collisionVolume * Mathf.Lerp(0.35f, 1f, strength));
+    }
+
+    // ---- Hull pressure, cracking glass and the alarm
+    bool Diving => isSubmerged && mode == AudioMode.Ocean;
+    /// <summary>0 = no pressure sound yet, 1 = full pressure.</summary>
+    float Pressure01 => Mathf.InverseLerp(pressureStartDepth, Mathf.Max(pressureStartDepth + 1f, pressureFullDepth), gaugeDepth);
+
+    /// <summary>The glass cracks (further): strength (1 = a bang, less = the pressure) and the pitch of the sound. For GlassCracks.</summary>
+    public event System.Action<float, float> GlassCracked;
+    public bool GlassIsCracked => glassCracked;
+
+    /// <summary>Safe (MegCheckpoint): the alarm stops and the bangs are forgotten. The glass stays as it is.</summary>
+    public void CalmDown()
+    {
+        emergencyOn = false;
+        bangs.Clear();
+    }
+    public bool EmergencyOn => emergencyOn && Diving;
+
+    [ContextMenu("Test: crack the glass")]
+    void TestCrack()
+    {
+        if (!Application.isPlaying || !Diving) { Debug.Log("[OceanAudioManager] Press Play and dive first, then test the glass."); return; }
+        lastBangTime = Time.time;
+        glassCracked = emergencyOn = true;
+        Crack(1f);
+    }
+
+    void CountBang(float impactSpeed)
+    {
+        if (!Diving || impactSpeed < bangSpeed || Time.time - lastBangTime < 1f) return;   // 1 s: one crash is one bang
+        lastBangTime = Time.time;
+        bangs.Add(Time.time);
+        ForgetOldBangs();
+        int needed = Mathf.Max(1, Mathf.RoundToInt(Mathf.Lerp(bangsToCrack, bangsToCrackDeep, Pressure01)));
+        if (!glassCracked && bangs.Count < needed) return;
+        glassCracked = true;      // from now on every bang cracks it further
+        emergencyOn = true;
+        Crack(1f);
+    }
+
+    void ForgetOldBangs()
+    {
+        bangs.RemoveAll(t => Time.time - t > bangMemory);
+        recentBangs = bangs.Count;
+    }
+
+    void Crack(float loudness)
+    {
+        nextCrackTime = Time.time + Random.Range(crackAgainInterval.x, crackAgainInterval.y);
+        float pitch = Random.Range(0.92f, 1.08f);
+        GlassCracked?.Invoke(loudness, pitch);
+        if (cracking == null || crackSource == null) return;
+        crackSource.pitch = pitch;
+        crackSource.PlayOneShot(cracking, crackingVolume * loudness);
+    }
+
+    void UpdateHull(float y, float step)
+    {
+        gaugeDepth = AbyssalGarden.AbyssalWorld.Active != null ? Mathf.Max(0f, AbyssalGarden.DepthZones.RealDepth(y)) : depthMetres;
+        ForgetOldBangs();
+        if (!isSubmerged)   // safe at the surface: no alarm, and the bangs are forgotten
+        {
+            bangs.Clear();
+            emergencyOn = false;
+            if (glassRepairsAtSurface) glassCracked = false;
+        }
+        if (emergencyOn && Time.time - lastBangTime > emergencyTime) emergencyOn = false;
+        if (glassCracked && Diving && Pressure01 > 0f && Time.time >= nextCrackTime) Crack(0.6f);
+
+        bool squeezed = Diving && gaugeDepth >= pressureStartDepth;
+        FadeLoop(pressureSource, squeezed ? pressureVolume * Mathf.Lerp(0.2f, 1f, Pressure01) : 0f, step);
+        FadeLoop(emergencySource, emergencyOn && Diving ? emergencyVolume : 0f, step * 4f);
+    }
+
+    // Starts the loop from its beginning when it is needed, and stops it when it has faded out.
+    static void FadeLoop(AudioSource source, float target, float step)
+    {
+        if (source.clip == null) return;
+        if (target > 0f && !source.isPlaying) source.Play();
+        source.volume = Mathf.MoveTowards(source.volume, target, step);
+        if (target <= 0f && source.volume <= 0f && source.isPlaying) source.Stop();
     }
 
     AudioSource CreateSource(string name, AudioClip clip, bool loop)
@@ -272,6 +403,7 @@ public class OceanAudioManager : MonoBehaviour
 
         UpdateSubmergedState(y);
         UpdateLoops();
+        UpdateHull(y, Time.deltaTime / Mathf.Max(0.01f, fadeTime));
         UpdateRandomSounds();
     }
 

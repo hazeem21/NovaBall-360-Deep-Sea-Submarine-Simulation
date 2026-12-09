@@ -58,8 +58,8 @@ MonoBehaviour:
   m_ShadowCascadeCount: 4
   m_Cascade2Split: 0.25
   m_Cascade3Split: {x: 0.1, y: 0.3}
-  m_Cascade4Split: {x: 0.0050000045, y: 0.1, z: 0.5}
-  m_CascadeBorder: 0.1
+  m_Cascade4Split: {x: 0.042322315, y: 0.2647699, z: 0.48202342}
+  m_CascadeBorder: 0.36086312
   m_ShadowDepthBias: 0.1
   m_ShadowNormalBias: 0.5
   m_AnyShadowsSupported: 1

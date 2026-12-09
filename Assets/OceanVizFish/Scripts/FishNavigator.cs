@@ -3,6 +3,8 @@ using UnityEngine;
 
 /// Finds a way around rock to the school's next place with the seabed NavMesh (baked by OceanNavMeshBaker),
 /// and tells OceanVizFish which way to swim. Only used when rock blocks the straight line.
+/// The submarine moves and floats above the seabed, so it can't be in that NavMesh: a way around its hull is worked out
+/// separately, a few times a second, and goes first.
 [RequireComponent(typeof(OceanVizFish))]
 public class FishNavigator : MonoBehaviour
 {
@@ -15,7 +17,9 @@ public class FishNavigator : MonoBehaviour
     OceanVizSchool school;
     readonly List<Vector3> route = new List<Vector3>();
     int index;
-    float nextCheck;
+    float nextCheck, nextSubCheck;
+    bool aroundSub;
+    Vector3 via;
 
     void Awake()
     {
@@ -43,6 +47,15 @@ public class FishNavigator : MonoBehaviour
             if (!OceanNav.FindRoute(me, school.Goal, fish.BodyLength * 0.5f, fish.BodyLength, fish.onSeabed, route))
                 route.Clear();                                      // no way known: swim normally
         }
+
+        // The submarine in the way: first to a place beside it.
+        if (Time.time >= nextSubCheck)
+        {
+            nextSubCheck = Time.time + Random.Range(0.2f, 0.3f);
+            aroundSub = OceanVizSchool.TryWayAroundHull(me, school.Target, OceanVizSchool.SubmarineClearance + fish.BodyLength * 0.5f,
+                                                        fish.onSeabed, out via);
+        }
+        if (aroundSub) { fish.navSteer = (via - me).normalized * routeStrength; return; }
 
         // Skip the corners already reached.
         float reach = Mathf.Max(2f, fish.BodyLength);

@@ -1,5 +1,6 @@
 // SONAR WAVE (URP, VR-ready)
-// The sonar ping is a SPHERE that comes out of the submarine and grows (1 m -> max range), then fades.
+// The sonar ping is a SPHERE that starts outside the submarine's hull and grows to the max range, then fades.
+// Nothing is drawn inside the hull (the cockpit stays clean): see insideHull.
 //
 // Pass 1 "SonarShell": the sphere itself – a see-through bubble with a glowing edge (outside view),
 //                      and a soft glow when you are inside it (cockpit view). Hidden behind terrain.
@@ -38,6 +39,13 @@ Shader "DeepOcean/URP Sonar Scan"
             float4 _SonarOrigin;
             float _SonarRadius, _SonarFade;
         CBUFFER_END
+        float4x4 _SonarHull;   // world -> hull box, set by SubmarineSonar
+
+        bool insideHull(float3 wp)
+        {
+            float3 p = abs(mul(_SonarHull, float4(wp, 1)).xyz);
+            return max(p.x, max(p.y, p.z)) < 0.5;
+        }
 
         struct Attributes
         {
@@ -90,6 +98,7 @@ Shader "DeepOcean/URP Sonar Scan"
                 UNITY_SETUP_INSTANCE_ID(i);
                 UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(i);
 
+                if (insideHull(i.positionWS)) discard;
                 float3 viewDir = normalize(GetWorldSpaceViewDir(i.positionWS));
                 float facing = saturate(abs(dot(normalize(i.normalWS), viewDir)));
                 // Bubble look: glowing edge where we look along the surface, faint fill in the middle.
@@ -132,7 +141,7 @@ Shader "DeepOcean/URP Sonar Scan"
 
                 float3 worldPos = ComputeWorldSpacePosition(uv, rawDepth, UNITY_MATRIX_I_VP);
                 float d = distance(worldPos, _SonarOrigin.xyz);
-                if (d < _IgnoreRadius) return 0;          // the submarine's own hull / cockpit
+                if (d < _IgnoreRadius || insideHull(worldPos)) return 0;          // the submarine's own hull / cockpit
 
                 float ring = 1.0 - saturate(abs(d - _SonarRadius) / max(_ScanWidth, 0.01));
                 ring *= ring;

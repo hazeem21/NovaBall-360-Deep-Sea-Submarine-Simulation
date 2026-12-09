@@ -16,6 +16,8 @@ using UnityEngine;
 ///    Blue Hole shaft) does it follow the submarine's wake instead.
 ///  - Lights OFF for a few seconds (Memory), or no sight of them for Give Up After seconds: it gives up,
 ///    swims back the way it came, and roams its own depths again.
+/// With a Mana One checkpoint in the scene (MegCheckpoint) and Relentless ticked, it also FEELS the submarine (lights off
+/// or behind rock doesn't help), and once it hunts it never gives up until the submarine is inside the checkpoint.
 /// Put it on the megalodon's school object (OceanViz_Fish > Megalodon 1). The setup tool does this for you.
 /// </summary>
 [DefaultExecutionOrder(-60)]   // decides before the school plans and the fish swim
@@ -26,6 +28,14 @@ public class MegalodonChase : MonoBehaviour
     public SubmarineController submarine;
     [Tooltip("How far away it notices the submarine's headlights in the dark (m): twilight zone and deeper.")]
     public float noticeDistance = 150f;
+
+    [Header("Relentless (needs the Mana One checkpoint in the scene)")]
+    [Tooltip("Once it hunts you, it never gives up until you reach the checkpoint: not with the lights off, not behind rock.")]
+    public bool relentless = true;
+    [Tooltip("It feels the submarine moving within this distance (m, grows with the world scale), lights on or off.")]
+    public float feelDistance = 100f;
+    [Tooltip("The hunt starts once the submarine is this deep (real ocean metres). Then it follows you all the way up.")]
+    public float huntStartsBelow = 500f;
 
     [Header("Eyesight by depth (real metres of ocean)")]
     [Tooltip("Sunlight zone (0-200 m): how far it sees the submarine itself clearly, lights or not (m).")]
@@ -51,13 +61,23 @@ public class MegalodonChase : MonoBehaviour
     [Tooltip("Farther than this (sideways, m) from the submarine, it swims towards it; closer, it roams freely.")]
     public float stalkRadius = 250f;
     [Tooltip("Speed while stalking (m/s).")]
-    public float stalkSpeed = 6f;
-    [Tooltip("Speed while hunting (m/s). The submarine's top speed is 12 m/s, or 96 with boost.")]
-    public float chaseSpeed = 10f;
+    public float stalkSpeed = 15f;
+    [Tooltip("Speed while hunting, close to you (m/s). The submarine does about 25 m/s, or 40 with boost: only boost gets you away.")]
+    public float chaseSpeed = 28f;
+    [Tooltip("Speed (m/s) while it is still far away (over 120 m), so it reaches you in time. Slows to Chase Speed for the hit.")]
+    public float rushSpeed = 45f;
+
+    [Header("Attack")]
+    [Tooltip("How fast a hit throws the submarine (m/s).")]
+    public float hitPush = 14f;
+    [Tooltip("After a hit it swims off for this many seconds, then charges again.")]
+    public float circleSeconds = 7f;
+
+    [Header("Hunting (more)")]
     [Tooltip("How fast it turns while hunting (degrees per second).")]
-    public float chaseTurnRate = 35f;
+    public float chaseTurnRate = 60f;
     [Tooltip("Speed on the way back to its own depths (m/s).")]
-    public float returnSpeed = 4f;
+    public float returnSpeed = 15f;
     [Tooltip("Keeps hunting this many seconds after the lights go off.")]
     public float memory = 6f;
     [Tooltip("Gives up after this many seconds without seeing the lights.")]
@@ -88,10 +108,25 @@ public class MegalodonChase : MonoBehaviour
     readonly List<Vector3> wayBack = new List<Vector3>();   // where the megalodon itself came from
     readonly List<Vector3> route = new List<Vector3>();     // NavMesh route around the rock to the submarine
     int routeIndex;
+    float circleUntil;
+    Vector3 circleTo;
+    SubmarineLocomotion locomotion;
+
+    float leaveAloneUntil;   // after the checkpoint: goes home first
 
     public bool IsHunting => mode == Mode.Hunting;
+    public float DistanceToSubmarine => distanceToSubmarine;
 
-    /// <summary>OceanVizEcosystem moved or pooled this megalodon: forget the hunt and the way back.</summary>
+    /// <summary>The submarine reached the checkpoint: gives up and swims home. It doesn't hunt again for this many seconds.</summary>
+    public void GoHome(float leaveAloneSeconds = 45f)
+    {
+        leaveAloneUntil = Time.time + leaveAloneSeconds;
+        lastSeen = lastInSight = -999f;
+        circleUntil = 0f;
+        canSee = false;
+    }
+
+    /// <summary>OceanVizSpawner moved or pooled this megalodon: forget the hunt and the way back.</summary>
     public void ResetChase()
     {
         mode = Mode.Roaming;
@@ -99,6 +134,7 @@ public class MegalodonChase : MonoBehaviour
         wake.Clear(); wayBack.Clear(); route.Clear();
         routeIndex = 0;
         lastSeen = lastInSight = -999f;
+        circleUntil = 0f;
         canSee = false;
         stalking = false;
         if (school != null) school.EndOverride();
@@ -145,13 +181,21 @@ public class MegalodonChase : MonoBehaviour
         }
 
         bool hunt = Time.time - lastSeen < giveUpAfter && Time.time - lastInSight < memory;
+        if (relentless && MegCheckpoint.Instance != null)
+        {
+            bool feels = distanceToSubmarine < feelDistance * WorldK && sub.y < OceanVizWorld.SurfaceY;
+            if (mode == Mode.Hunting) hunt = true;   // never lets go...
+            else hunt = (hunt || feels) && AbyssalGarden.DepthZones.RealDepth(sub.y) >= huntStartsBelow;
+            if (hunt && mode != Mode.Hunting && !canSee) lastSeenAt = sub;
+            if (MegCheckpoint.SubmarineSafe || Time.time < leaveAloneUntil) hunt = false;   // ...until you are in the hangar
+        }
         if (hunt)
         {
             stalking = false;
             if (mode != Mode.Hunting)
             {
                 mode = Mode.Hunting;
-                Debug.Log(megalodonRealDepth < twilightZoneBottom && !lightsOn
+                Debug.Log(!canSee ? "[Megalodon] It feels you!" : megalodonRealDepth < twilightZoneBottom && !lightsOn
                     ? "[Megalodon] It has seen you!" : "[Megalodon] It has seen your lights!");
             }
             Remember(wayBack, me, 5f, 300);   // so it can find its way home later
@@ -160,7 +204,7 @@ public class MegalodonChase : MonoBehaviour
             {
                 wake.Clear();
                 route.Clear();
-                Vector3 lead = subBody != null ? subBody.linearVelocity * 0.5f : Vector3.zero;
+                Vector3 lead = OceanVizSchool.TryGetSubmarine(out _, out Vector3 subVelocity) ? Vector3.ClampMagnitude(subVelocity * 0.5f, 20f) : Vector3.zero;
                 target = sub + lead;   // straight at it, a little ahead of where it is going
                 state = "Hunting: it can see your lights";
             }
@@ -193,12 +237,29 @@ public class MegalodonChase : MonoBehaviour
             }
             // Never chase above the water (e.g. the submarine still hanging on the crane): wait just under it.
             target.y = Mathf.Min(target.y, OceanVizWorld.SurfaceY - Mathf.Max(2f, BodyLength() * 0.5f));
-            school.Override(target, chaseSpeed, chaseTurnRate, subBody);
+            if (Time.time >= circleUntil) TryHit(sub);
+            if (Time.time < circleUntil)
+            {
+                // Just hit you: swims off in a wide curve, then comes back for more.
+                state = "Hunting: hit you, coming round again";
+                school.Override(circleTo, rushSpeed * 0.6f, chaseTurnRate, null);
+            }
+            else
+                school.Override(target, Mathf.Lerp(chaseSpeed, rushSpeed, Mathf.InverseLerp(40f, 120f, distanceToSubmarine)), chaseTurnRate, subBody);
         }
         else if (mode != Mode.Roaming)
         {
             if (mode == Mode.Hunting) { mode = Mode.Returning; wake.Clear(); route.Clear(); Debug.Log("[Megalodon] It lost you and goes back to the deep."); }
-            while (wayBack.Count > 0 && (wayBack[wayBack.Count - 1] - me).sqrMagnitude < 64f) wayBack.RemoveAt(wayBack.Count - 1);
+            // It is too long to turn on the spot: passing near a point is enough (else it circles around it for ever). Skips
+            // ahead to the farthest point of the way home it can already reach in a straight line.
+            float passed = Mathf.Max(8f, BodyLength());
+            while (wayBack.Count > 0 && (wayBack[wayBack.Count - 1] - me).sqrMagnitude < passed * passed) wayBack.RemoveAt(wayBack.Count - 1);
+            if (Time.time >= nextRoute && wayBack.Count > 1)
+            {
+                nextRoute = Time.time + 1f;
+                for (int i = Mathf.Max(0, wayBack.Count - 40); i < wayBack.Count - 1; i += 5)
+                    if (OceanVizWorld.ClearPath(me, wayBack[i])) { wayBack.RemoveRange(i + 1, wayBack.Count - i - 1); break; }
+            }
             if (wayBack.Count > 0 && me.y > school.TopY)
             {
                 // still above its own depths: retrace the way it came
@@ -223,6 +284,33 @@ public class MegalodonChase : MonoBehaviour
         }
     }
 
+    /// <summary>Its head reaches the hull: the submarine is thrown aside, shakes and takes the crash.</summary>
+    void TryHit(Vector3 sub)
+    {
+        if (sub.y > OceanVizWorld.SurfaceY) return;
+        if (locomotion == null) locomotion = submarine.GetComponent<SubmarineLocomotion>();
+        if (locomotion != null ? !locomotion.isActiveAndEnabled : !submarine.controlMovement) return;   // not being piloted
+        foreach (OceanVizFish f in school.Members)
+        {
+            if (f == null || !f.HeadTouchesHull(out Vector3 point)) continue;
+            Vector3 swim = f.transform.forward;
+            Vector3 push = (sub - point).normalized + swim;
+            push = push.sqrMagnitude > 0.01f ? push.normalized : swim;
+            if (locomotion != null && locomotion.isActiveAndEnabled) locomotion.Rammed(point, push, hitPush);
+            else submarine.ReportImpact(8f);   // Rammed already reports the hit (crash sound)
+
+            Vector3 side = Vector3.Cross(Vector3.up, swim);
+            side = side.sqrMagnitude > 0.01f ? side.normalized : Vector3.right;
+            if (Random.value < 0.5f) side = -side;
+            circleTo = f.Position + side * 150f - swim * 60f;
+            for (int up = 0; up < 8 && OceanVizWorld.IsRock(circleTo); up++) circleTo = Vector3.Lerp(circleTo, f.Position, 0.25f);
+            circleTo.y = Mathf.Min(circleTo.y, OceanVizWorld.SurfaceY - BodyLength() * 0.5f);
+            circleUntil = Time.time + circleSeconds;
+            Debug.Log("[Megalodon] It hit you!");
+            return;
+        }
+    }
+
     /// <summary>How far (m) it can see the submarine, from the daylight at its depth and the submarine's headlights.</summary>
     float SightRange(float realDepth, bool lightsOn)
     {
@@ -237,11 +325,15 @@ public class MegalodonChase : MonoBehaviour
     void Stalk(Vector3 me, Vector3 sub)
     {
         Vector2 flat = new Vector2(sub.x - me.x, sub.z - me.z);
-        if (stalkSubmarine && flat.magnitude > stalkRadius * WorldK)
+        bool far = flat.magnitude > stalkRadius * WorldK;
+        // Deep enough to be hunted: it comes looking for you, until it feels you.
+        bool looking = relentless && MegCheckpoint.Instance != null && !MegCheckpoint.SubmarineSafe && Time.time >= leaveAloneUntil
+            && AbyssalGarden.DepthZones.RealDepth(sub.y) >= huntStartsBelow && distanceToSubmarine > feelDistance * WorldK * 0.8f;
+        if (stalkSubmarine && (far || looking))
         {
             float half = Mathf.Max(2f, BodyLength() * 0.5f);
             float y = Mathf.Clamp(sub.y, school.BottomY + half, school.TopY - half);   // its own depth band
-            school.Override(new Vector3(sub.x, y, sub.z), stalkSpeed, chaseTurnRate * 0.5f, null);
+            school.Override(new Vector3(sub.x, y, sub.z), looking ? chaseSpeed : stalkSpeed, chaseTurnRate * 0.5f, null);
             stalking = true;
         }
         else if (stalking)

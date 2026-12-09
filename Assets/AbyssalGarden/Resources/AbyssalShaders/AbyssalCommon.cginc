@@ -30,6 +30,7 @@ float _OceanCabinEnabled;
 float4x4 _OceanDryBoxes[AG_MAX_DRY_BOXES];
 int _OceanDryBoxCount;
 float _AG_ClipAboveWater;   // 1: draw nothing above the sea surface (the host project draws the surface and the sky)
+float _AG_SunFade;         // 0: full sunlight, 1: none left (OceanAtmosphere.cs, from the camera's depth)
 float4 _AG_VolMin;
 float4 _AG_VolInv;
 float4 _AG_MapST;
@@ -85,7 +86,7 @@ float agT() { return _AG_Time.x; }
 float3 kd(float z) { return lerp(KD, KDZ, z); }
 float3 sg(float z) { return lerp(_AG_Sigma.rgb, PSIG, z); }
 float deepD(float y) { return max(_AG_Deep.x - y, 0.); }
-float3 deepAtt(float y) { return exp(-_AG_KDeep.rgb * deepD(y)); }
+float3 deepAtt(float y) { return exp(-_AG_KDeep.rgb * deepD(y)) * (1. - _AG_SunFade); }
 
 float4 vol(float3 p)
 {
@@ -210,7 +211,7 @@ float3 fogIn(float3 ro, float3 rd, float d, float z)
     float m2 = mu * mu;
 
     return lerp(_AG_WaterCol.rgb, PCOL, z)
-        * s * I * (1.22 + .3 * m2 * m2)
+        * s * I * (1.22 + .3 * m2 * m2) * (1. - _AG_SunFade)
         + _AG_Deep.y * float3(.02, .06, .14) * (1. - exp(-s * d));
 }
 
@@ -323,13 +324,12 @@ float3 lampAt(float3 p, float3 n, float3 V, float gloss, out float3 spec)
     return E;
 }
 
-// ---- clipping: inside the submarine cabin, and (optionally) above the sea surface
-// Every Abyssal shader feeds this into SV_ClipDistance0, so a negative value hides that part.
-float cabinClip(float3 wp)
+// ---- clipping: inside the submarine cabin and the dry rooms (no sea-level cut)
+// Negative inside the submarine cabin (OceanCabinMask.cs) or a dry room (OceanDryZones.cs).
+// The sea surface uses this one: it must never be drawn inside the cockpit, but its wave crests sit above y = 0.
+float dryClip(float3 wp)
 {
-    // Rock / plants poking out of the sea: the underwater lighting can't draw them in the open air
-    // (they would show as a flat blue band on the horizon), so they are cut off at the water line.
-    float water = _AG_ClipAboveWater > .5 ? -wp.y * agS() + .02 : 1e5;
+    float water = 1e5;
 
     // Kelp / rock inside the rooms of a building (OceanDryZones.cs, e.g. the ManaOne research centre)
     float3 w = agW(wp);
@@ -346,6 +346,17 @@ float cabinClip(float3 wp)
         / max(_OceanCabinHalfSize.xyz, 1e-3);
 
     return min(length(l) - 1., water);
+}
+
+// ---- clipping: inside the submarine cabin, and (optionally) above the sea surface
+// Every Abyssal shader feeds this into SV_ClipDistance0, so a negative value hides that part.
+float cabinClip(float3 wp)
+{
+    // Rock / plants poking out of the sea: the underwater lighting can't draw them in the open air
+    // (they would show as a flat blue band on the horizon), so they are cut off at the water line.
+    float water = _AG_ClipAboveWater > .5 ? -wp.y * agS() + .02 : 1e5;
+
+    return min(dryClip(wp), water);
 }
 
 // ---- hydrothermal vents

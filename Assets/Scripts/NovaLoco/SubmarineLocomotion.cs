@@ -157,6 +157,11 @@ public class SubmarineLocomotion : MonoBehaviour
     [SerializeField] float propMaxHz = 9f;
 
     [Header("Hull collisions")]
+    [Tooltip("ON: the solid hull is a ball as big as the submarine's Box Collider, so the whole submarine stops at rock. " +
+             "OFF: a ball of Hull Radius (below) around the middle of the submarine.")]
+    [SerializeField] bool hullFromBoxCollider = true;
+    [Tooltip("Size of the solid ball compared with the Box Collider (1 = touches its closest sides).")]
+    [SerializeField, Range(0.3f, 1.2f)] float hullSize = 1f;
     [SerializeField] float hullRadius = 0.6f;
     [SerializeField] float bounceForce = 5f;
     [Tooltip("Share of the impact speed that bounces back.")]
@@ -195,7 +200,8 @@ public class SubmarineLocomotion : MonoBehaviour
     float impactShockTimer;
     float noiseSeed, propPhase, flowPhase, cavPhase;
 
-    readonly RaycastHit[] hitBuffer = new RaycastHit[8];
+    readonly RaycastHit[] hitBuffer = new RaycastHit[128];   // room for many small rocks at once (8 was too few: rock was missed)
+    readonly Collider[] overlapBuffer = new Collider[128];
 
     // Where Move() left the sub last frame. If something else moved it back (e.g. the surface limit in
     // SubmarineController.LateUpdate), the sub was BLOCKED and its stored speed in that direction is dropped.
@@ -449,28 +455,87 @@ public class SubmarineLocomotion : MonoBehaviour
     float N(float offset, float t) => (Mathf.PerlinNoise(noiseSeed + offset, t) - 0.5f) * 2f;
 
     // ================================================================== movement + collisions
-    SphereCollider hullProbe;            // an invisible sphere the size of the hull, only used to measure overlaps
-    readonly HashSet<Collider> warnedStuckIn = new HashSet<Collider>();
+    const float HullSkin = 0.05f;        // touching rock is not the same as being inside it
+    SphereCollider hullProbe;            // an invisible ball the size of the hull, only used to measure overlaps
+    BoxCollider hullBox;
+    bool hullLooked;
 
-    // The hull is inside collider c: move it straight out by the overlap amount (Unity measures it for us).
-    void PushOutOf(Collider c)
+    // The solid hull: a ball. It slides smoothly along rock and doesn't catch when the submarine turns.
+    void Hull(out Vector3 centre, out float radius)
     {
-        if (hullProbe == null)
+        if (!hullLooked) { hullBox = GetComponent<BoxCollider>(); hullLooked = true; }
+        if (!hullFromBoxCollider || hullBox == null) { centre = transform.position; radius = hullRadius; return; }
+        Vector3 s = Vector3.Scale(hullBox.size, transform.lossyScale);
+        centre = transform.TransformPoint(hullBox.center);
+        radius = Mathf.Max(0.1f, Mathf.Min(Mathf.Abs(s.x), Mathf.Min(Mathf.Abs(s.y), Mathf.Abs(s.z))) * 0.5f * hullSize);
+    }
+
+    // Rock, seabed and buildings stop the hull. Small animals don't; big garden animals (mantas) do.
+    bool Blocks(Collider c)
+    {
+        if (c == null || c.transform.IsChildOf(transform)) return false;                 // never our own hull
+        Rigidbody body = c.attachedRigidbody;
+        if (body == null) return !MarineCreature.IsCreature(c);
+        if (body == ownBody || !body.isKinematic || MarineCreature.IsCreature(c)) return false;   // swimming animals with own physics
+        return c.bounds.extents.magnitude > 2f || c.GetComponentInParent<AbyssalGarden.AbyssalCreatureColliders>() == null;
+    }
+
+    // Inside rock (e.g. the Abyssal Garden built it around us, or we turned against it): ease the hull straight out.
+    // It never blocks the controls, so the submarine can't freeze.
+    void PushOutOfRock(float maxPush)
+    {
+        Hull(out Vector3 centre, out float radius);
+        radius -= HullSkin;
+        int n = Physics.OverlapSphereNonAlloc(centre, radius, overlapBuffer, collisionLayers, QueryTriggerInteraction.Ignore);
+        Vector3 push = Vector3.zero;
+        for (int i = 0; i < n; i++)
         {
-            // Disabled collider: it takes no part in physics or triggers, but ComputePenetration can still use it.
-            hullProbe = gameObject.AddComponent<SphereCollider>();
-            hullProbe.radius = hullRadius / Mathf.Max(0.0001f, transform.lossyScale.x);
-            hullProbe.isTrigger = true;
-            hullProbe.enabled = false;
+            Collider c = overlapBuffer[i];
+            if (!Blocks(c)) continue;
+            if (hullProbe == null)
+            {
+                // It must be switched ON (Unity measures nothing for a disabled collider: that is why the submarine could
+                // sink into rock before). It is a trigger, parked far away, so it never touches anything itself.
+                var go = new GameObject("Submarine Hull Probe") { hideFlags = HideFlags.HideAndDontSave };
+                hullProbe = go.AddComponent<SphereCollider>();
+                hullProbe.isTrigger = true;
+                go.transform.position = new Vector3(0f, 50000f, 0f);
+            }
+            hullProbe.radius = radius;
+            if (Physics.ComputePenetration(hullProbe, centre + push, Quaternion.identity,
+                                           c, c.transform.position, c.transform.rotation, out Vector3 dir, out float depth))
+                push += dir * depth;
         }
-        if (Physics.ComputePenetration(hullProbe, transform.position, transform.rotation,
-                                       c, c.transform.position, c.transform.rotation, out Vector3 outDir, out float depth))
-        {
-            transform.position += outDir * (depth + 0.01f);
-            DropSpeedInto(outDir);       // and stop pushing back in
-            if (warnedStuckIn.Add(c))
-                Debug.LogWarning($"[SubmarineLocomotion] Hull was inside '{c.name}', pushed it out by {depth:0.00} m.");
-        }
+        if (push.sqrMagnitude < 1e-8f) return;
+        transform.position += Vector3.ClampMagnitude(push, maxPush);
+        StopPushingInto(push.normalized);
+    }
+
+    /// <summary>Brakes the submarine (m/s per second) while it is faster than this. Used inside the Mana One hangar.</summary>
+    public void SlowTo(float speed, float brake)
+    {
+        float now = new Vector3(currentLocalVel.x, currentWorldHeave, currentLocalVel.z).magnitude;
+        if (now <= speed) return;
+        float k = Mathf.Max(speed, now - brake * Time.deltaTime) / now;
+        currentLocalVel *= k;
+        currentWorldHeave *= k;
+    }
+
+    void StopPushingInto(Vector3 normal)
+    {
+        DropSpeedInto(normal);
+        float into = Vector3.Dot(impactKnockbackVel, normal);
+        if (into < 0f) impactKnockbackVel -= normal * into;
+    }
+
+    void OnDestroy() { if (hullProbe != null) Destroy(hullProbe.gameObject); }
+
+    // Select the submarine to see the solid hull (yellow ball) in the Scene view.
+    void OnDrawGizmosSelected()
+    {
+        Hull(out Vector3 centre, out float radius);
+        Gizmos.color = Color.yellow;
+        Gizmos.DrawWireSphere(centre, radius);
     }
 
     // Throws away the part of the stored speed that pushes into a surface with this normal.
@@ -494,52 +559,46 @@ public class SubmarineLocomotion : MonoBehaviour
         Vector3 vel = MovementFrame() * new Vector3(currentLocalVel.x, 0f, currentLocalVel.z)
                       + Vector3.up * (currentWorldHeave + bobVel) + impactKnockbackVel;
         Vector3 move = vel * dt;
-        float dist = move.magnitude;
+        float wanted = move.magnitude;
 
-        if (dist > 0.0001f)
+        // Up to 3 surfaces per frame: up to the rock, then slide along it (and along the next one in a corner).
+        for (int slide = 0; slide < 3; slide++)
         {
+            float dist = move.magnitude;
+            if (dist < 0.0001f) break;
             Vector3 dir = move / dist;
-            int n = Physics.SphereCastNonAlloc(transform.position, hullRadius, dir, hitBuffer, dist,
-                                               collisionLayers, QueryTriggerInteraction.Ignore);
-            int best = -1;
-            float bestDist = float.MaxValue;
-            for (int i = 0; i < n; i++)
+            if (!CastHull(dir, dist, out RaycastHit hit)) { transform.position += move; break; }
+            if (slide == 0)
             {
-                Collider c = hitBuffer[i].collider;
-                if (c.transform.IsChildOf(transform)) continue;                          // never hit our own hull
-                if (ownBody != null && c.attachedRigidbody == ownBody) continue;          // ...or the rig's other colliders
-                if (MarineCreature.IsCreature(c)) continue;                              // fish are pushed aside, not walls
-                if (hitBuffer[i].rigidbody != null && !hitBuffer[i].rigidbody.isKinematic) continue;   // swimming animals with own physics
-
-                // THE "CAN'T MOVE AFTER DIVING" BUG:
-                // A hit at distance 0 means the hull is ALREADY INSIDE that collider (e.g. it slid a little into
-                // the seabed, or the Abyssal Garden built a rock chunk around it). Unity then gives no real
-                // surface normal, and the old code used "the way you're trying to go" as the wall. So EVERY
-                // direction you pressed counted as "into the wall" and the move was cancelled: the sub froze.
-                // Now: such hits don't block. Instead the hull is pushed back out of the rock (below).
-                if (hitBuffer[i].distance <= 0f)
-                {
-                    PushOutOf(c);
-                    continue;
-                }
-                if (hitBuffer[i].distance < bestDist) { bestDist = hitBuffer[i].distance; best = i; }
+                float into = -Vector3.Dot(vel, hit.normal);
+                if (into > minImpactSpeed) HandleHullImpact(hit.point, hit.normal, into);   // gentle scraping just slides
             }
-
-            if (best >= 0)
-            {
-                RaycastHit hit = hitBuffer[best];
-                Vector3 normal = hit.normal;     // (hits at distance 0 are handled above, so this is a real surface)
-                Vector3 point = hit.point;
-                float into = -Vector3.Dot(vel, normal);
-                if (into > minImpactSpeed) HandleHullImpact(point, normal, into);   // gentle scraping just slides
-                move = Vector3.ProjectOnPlane(move, normal);
-                DropSpeedInto(normal);   // stop pushing into the rock, so going the other way works at once
-            }
+            float free = Mathf.Max(0f, hit.distance - 0.01f);
+            transform.position += dir * free;
+            move = Vector3.ProjectOnPlane(dir * (dist - free), hit.normal);
+            StopPushingInto(hit.normal);   // stop pushing into the rock, so going the other way works at once
         }
+        PushOutOfRock(wanted + 20f * dt);
 
-        transform.position += move;
         positionAfterMove = transform.position;
         hasMoved = true;
+    }
+
+    // The nearest solid thing in the way. Things the hull is already inside (distance 0) never block: Unity gives no real
+    // surface for those, and the submarine used to freeze on them. PushOutOfRock handles them.
+    bool CastHull(Vector3 dir, float dist, out RaycastHit nearest)
+    {
+        nearest = default;
+        Hull(out Vector3 centre, out float radius);
+        int n = Physics.SphereCastNonAlloc(centre, radius - HullSkin, dir, hitBuffer, dist, collisionLayers, QueryTriggerInteraction.Ignore);
+        bool found = false;
+        for (int i = 0; i < n; i++)
+        {
+            if (hitBuffer[i].distance <= 0f || (found && hitBuffer[i].distance >= nearest.distance) || !Blocks(hitBuffer[i].collider)) continue;
+            nearest = hitBuffer[i];
+            found = true;
+        }
+        return found;
     }
 
     bool InLayerMask(GameObject go) => (collisionLayers.value & (1 << go.layer)) != 0;
@@ -562,6 +621,13 @@ public class SubmarineLocomotion : MonoBehaviour
         Vector3 normal = (transform.position - closest).normalized;
         if (normal == Vector3.zero) normal = -transform.forward;
         HandleHullImpact(closest, normal, Mathf.Max(SpeedMetersPerSecond, 2f));
+    }
+
+    /// <summary>The megalodon rams the hull: the same shake and spin as hitting rock, but it throws the submarine further.</summary>
+    public void Rammed(Vector3 hitPoint, Vector3 awayFromHit, float pushSpeed)
+    {
+        HandleHullImpact(hitPoint, awayFromHit, 8f);
+        impactKnockbackVel = awayFromHit * pushSpeed;
     }
 
     void HandleHullImpact(Vector3 hitPoint, Vector3 hitNormal, float impactSpeed)

@@ -11,7 +11,7 @@ namespace AbyssalGarden
             ID_Water = Shader.PropertyToID("_AG_WaterCol"), ID_KDeep = Shader.PropertyToID("_AG_KDeep"), ID_Deep = Shader.PropertyToID("_AG_Deep"),
             ID_Far = Shader.PropertyToID("_AG_Far"), ID_Lamp = Shader.PropertyToID("_AG_Lamp"), ID_LampDir = Shader.PropertyToID("_AG_LampDir"),
             ID_Vents = Shader.PropertyToID("_AG_Vents"), ID_VentCount = Shader.PropertyToID("_AG_VentCount"),
-            ID_Scale = Shader.PropertyToID("_AG_Scale"),
+            ID_Scale = Shader.PropertyToID("_AG_Scale"), ID_SunFade = Shader.PropertyToID("_AG_SunFade"),
             ID_Fwd = Shader.PropertyToID("_AG_CamFwd"), ID_Right = Shader.PropertyToID("_AG_CamRight"), ID_Up = Shader.PropertyToID("_AG_CamUp");
         internal static readonly int ID_LampCol = Shader.PropertyToID("_AG_LampCol"), ID_Lamp2 = Shader.PropertyToID("_AG_Lamp2"), ID_LampDir2 = Shader.PropertyToID("_AG_LampDir2"),
             ID_LampCol2 = Shader.PropertyToID("_AG_LampCol2"), ID_Flood = Shader.PropertyToID("_AG_Flood"), ID_FloodCol = Shader.PropertyToID("_AG_FloodCol"),
@@ -35,6 +35,12 @@ namespace AbyssalGarden
         /// <summary>0 in the sunlit garden, 1 from the midnight zone down.</summary>
         public static float Deepness(float y) => M.SS(-60, -200, y);
 
+        /// <summary>Real ocean depth (m) where the sunlight starts to fade and where it is gone (AbyssalWorld sets these).</summary>
+        public static float SunFadesFrom = 150f, SunGoneAt = 800f;
+
+        /// <summary>How much sunlight is left for a camera at this WORLD y: 1 near the surface, 0 deep down.</summary>
+        public static float SunLeft(float worldY) => 1f - M.SS(SunFadesFrom, Mathf.Max(SunFadesFrom + 1f, SunGoneAt), DepthZones.RealDepth(worldY));
+
         public static Color WaterColour(float y)
         {
             var a = new Color(.16f, .58f, .90f); var b = new Color(.08f, .38f, .86f); var c = new Color(.04f, .18f, .62f);
@@ -47,6 +53,7 @@ namespace AbyssalGarden
             Vector3 cp = Layout.ToDesign(cpWorld); float y = cp.y;   // the water is shaded in design space
             Shader.SetGlobalFloat(ID_Scale, Layout.Scale);
             float deep = Deepness(y);
+            Shader.SetGlobalFloat(ID_SunFade, 1f - SunLeft(cpWorld.y));
             Vector3 L = Layout.SunDir;
             float zx = cp.x - Layout.Purple.x, zz = cp.z - Layout.Purple.y; float zt = Mathf.Clamp01((44 - Mathf.Sqrt(zx * zx + zz * zz)) / 18f); zt = zt * zt * (3 - 2 * zt);
             Shader.SetGlobalVector(ID_Sun, new Vector4(L.x, L.y, L.z, zt));

@@ -376,8 +376,9 @@ namespace AbyssalGarden
             };
             Rnd.Seed(8);
             for (int i = 0; i < 9; i++) { float a = rnd() * M.TAU, r = rr(60, 150); BOULD.Add(new[] { M.Cos(a) * r, rr(-20, -9), M.Sin(a) * r, 10 + (int)(rnd() * 12), rr(5, 9) }); }
+            BOULD.Clear();   // no floating stones
             foreach (var b in BOULD)
-                for (int i = 0; i < b[3]; i++)
+            for (int i = 0; i < b[3]; i++)
                 {
                     float sc = rnd() < 0.12f ? rr(1.8f, 3.2f) : rr(0.35f, 1.5f);
                     float x = b[0] + rr(-1, 1) * b[4], y = b[1] + rr(-1, 1) * b[4] * 0.6f, z = b[2] + rr(-1, 1) * b[4];

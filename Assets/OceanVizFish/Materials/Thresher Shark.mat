@@ -91,14 +91,14 @@ Material:
     - _ZBending: 0
     m_Colors:
     - _CurrentVector: {r: 0, g: 0, b: 0, a: 0}
-    - _RollingSpineAmplitude: {r: 0, g: 0, b: 0, a: 0}
+    - _RollingSpineAmplitude: {r: 0, g: 0.05, b: 0, a: 0}
     - _ScreenDisplayEnd: {r: 2, g: 0, b: 0, a: 0}
     - _ScreenDisplayStart: {r: -1, g: 0, b: 0, a: 0}
-    - _Secondary2AnimationAmplitude: {r: 0, g: 0, b: 0, a: 0}
-    - _SideToSideAmplitude: {r: 0, g: 0, b: 0, a: 0}
-    - _SineDeformationAmplitude: {r: 0, g: 0, b: 0, a: 0}
+    - _Secondary2AnimationAmplitude: {r: 0.16, g: 0, b: 0, a: 0}
+    - _SideToSideAmplitude: {r: 0.02, g: 0, b: 0, a: 0}
+    - _SineDeformationAmplitude: {r: 0.4, g: 0, b: 0, a: 0}
     - _Tint: {r: 1, g: 1, b: 1, a: 0}
     - _ViewScaleMultipliers: {r: 1, g: 1, b: 1, a: 1}
-    - _YawAmplitude: {r: 0, g: 0, b: 0, a: 0}
+    - _YawAmplitude: {r: 0, g: 0, b: 0.05, a: 0}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

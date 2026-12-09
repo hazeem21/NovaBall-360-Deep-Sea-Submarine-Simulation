@@ -6,7 +6,7 @@
         },
         {
             "species": "Atlantic Blue Marlin",
-            "scale": 4.000001907348633
+            "scale": 3.0645
         },
         {
             "species": "Atlantic Bonito",
@@ -42,7 +42,7 @@
         },
         {
             "species": "Common Octopus",
-            "scale": 12.000001907348633
+            "scale": 9.9235
         },
         {
             "species": "Damselfish",
@@ -50,7 +50,7 @@
         },
         {
             "species": "Dungon",
-            "scale": 6.358642101287842
+            "scale": 4.7682
         },
         {
             "species": "European Anchovy",
@@ -70,11 +70,11 @@
         },
         {
             "species": "Fin Whale",
-            "scale": 10.70556926727295
+            "scale": 1.4997
         },
         {
             "species": "Great White Shark",
-            "scale": 8.552847862243653
+            "scale": 3.6343
         },
         {
             "species": "Green Crab",
@@ -98,7 +98,7 @@
         },
         {
             "species": "Manta Ray",
-            "scale": 4.0
+            "scale": 2.3405
         },
         {
             "species": "Mediterranean Parrotfish",
@@ -106,7 +106,7 @@
         },
         {
             "species": "Megalodon",
-            "scale": 58.23213195800781
+            "scale": 4.3364
         },
         {
             "species": "Monk Seal",
@@ -114,7 +114,7 @@
         },
         {
             "species": "Mosasaurus",
-            "scale": 8.00000286102295
+            "scale": 1.7036
         },
         {
             "species": "Myctophids",
@@ -122,15 +122,15 @@
         },
         {
             "species": "Ocean Sunfish",
-            "scale": 4.0
+            "scale": 3.2091
         },
         {
             "species": "Orca",
-            "scale": 3.500000238418579
+            "scale": 2.1967
         },
         {
             "species": "Pliosaurus",
-            "scale": 8.000000953674317
+            "scale": 2.2173
         },
         {
             "species": "Red Mullet",
@@ -146,7 +146,7 @@
         },
         {
             "species": "Striped Dolphin",
-            "scale": 5.2668328285217289
+            "scale": 5.2668328285217285
         },
         {
             "species": "Swordfish",
@@ -154,11 +154,11 @@
         },
         {
             "species": "Thresher Shark",
-            "scale": 8.230401992797852
+            "scale": 4.4492
         },
         {
             "species": "Whale Shark",
-            "scale": 7.994312286376953
+            "scale": 3.4024
         }
     ]
 }

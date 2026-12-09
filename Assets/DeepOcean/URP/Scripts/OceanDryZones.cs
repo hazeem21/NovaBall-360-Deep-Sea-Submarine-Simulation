@@ -92,6 +92,14 @@ public class OceanDryZones : MonoBehaviour
         foreach (var mf in rooms)
         {
             if (mf == null || mf.sharedMesh == null || !mf.gameObject.activeInHierarchy) continue;
+            // A Static room: in Play Unity swaps its mesh for one big combined mesh, so the mesh's own bounds are wrong
+            // (the dry boxes ended up far away and the sea came into the rooms). Its renderer still knows its real place.
+            var r = mf.GetComponent<Renderer>();
+            if (r != null && r.isPartOfStaticBatch)
+            {
+                boxToWorld.Add(Matrix4x4.TRS(r.bounds.center, Quaternion.identity, r.bounds.extents * scale));
+                continue;
+            }
             Bounds b = mf.sharedMesh.bounds;
             boxToWorld.Add(mf.transform.localToWorldMatrix * Matrix4x4.TRS(b.center, Quaternion.identity, b.extents * scale));
         }

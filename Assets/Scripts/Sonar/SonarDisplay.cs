@@ -62,6 +62,9 @@ public class SonarDisplay : MonoBehaviour
     [Range(0f, 1f)] public float shapeFill = 0.35f;
     [Tooltip("Most points sampled from each creature's model (more = sharper shape, slower ping).")]
     public int shapePoints = 300;
+    [Tooltip("Animals smaller than this (m, half their length) are drawn as a dot and are too quiet for passive listening. " +
+             "There can be hundreds of small fish around you: with all of them the whole screen would light up.")]
+    public float bigAnimalSize = 1f;
 
     const int BearingBins = 360;
     const int RangeBins = 128;
@@ -87,6 +90,8 @@ public class SonarDisplay : MonoBehaviour
     static readonly Dictionary<Mesh, Vector3[]> meshPoints = new Dictionary<Mesh, Vector3[]>();
     readonly Dictionary<int, float> shapeCells = new Dictionary<int, float>();   // cell -> slant distance (this fish)
     float pingStartTime = -1f;
+    readonly HashSet<Transform> known = new HashSet<Transform>();
+    float nextSearch;
 
     // Pings come from SubmarineLightAndSonar (Nova Controller Test) or SubmarineSonar (The Meg).
     void OnEnable() { SubmarineLightAndSonar.OnPing += OnPing; SubmarineSonar.Pinged += OnSubmarineSonarPing; }
@@ -138,8 +143,17 @@ public class SonarDisplay : MonoBehaviour
         r.sharedMaterial = mat;
     }
 
+    // The animals come and go while you dive (OceanVizSpawner): called every second, adds the new ones, drops the gone ones.
     void FindContacts()
     {
+        nextSearch = Time.time + 1f;
+        for (int i = contacts.Count - 1; i >= 0; i--)
+            if (contacts[i] == null)
+            {
+                contacts.RemoveAt(i); contactSize.RemoveAt(i); contactLastPos.RemoveAt(i);
+                contactSpeed.RemoveAt(i); contactShape.RemoveAt(i);
+            }
+        known.RemoveWhere(t => t == null);
         foreach (string rootName in contactRoots)
         {
             GameObject root = GameObject.Find(rootName);
@@ -147,7 +161,7 @@ public class SonarDisplay : MonoBehaviour
             foreach (Transform zone in root.transform)
                 foreach (Transform c in zone)
                 {
-                    if (c.name.StartsWith("Spawn")) continue;
+                    if (known.Contains(c) || c.name.StartsWith("Spawn")) continue;
                     // (true): the ecosystem keeps most animals switched off in its pool at the start; they still count.
                     var rends = c.GetComponentsInChildren<Renderer>(true);
                     if (rends.Length == 0) continue;
@@ -164,11 +178,12 @@ public class SonarDisplay : MonoBehaviour
                         foreach (var rr in rends) b.Encapsulate(rr.bounds);
                         size = Mathf.Max(b.extents.x, b.extents.z);
                     }
+                    known.Add(c);
                     contacts.Add(c);
                     contactSize.Add(size);
                     contactLastPos.Add(c.position);
                     contactSpeed.Add(0f);
-                    contactShape.Add(creatureShapes ? ShapeOf(rends) : null);
+                    contactShape.Add(creatureShapes && size >= bigAnimalSize ? ShapeOf(rends) : null);
                 }
         }
     }
@@ -335,7 +350,7 @@ public class SonarDisplay : MonoBehaviour
         Vector3 origin = transform.position;
         for (int i = 0; i < contacts.Count; i++)
         {
-            if (contactSpeed[i] < minNoisySpeed) continue;
+            if (contactSpeed[i] < minNoisySpeed || contactSize[i] < bigAnimalSize) continue;
             Transform c = contacts[i];
             if (c == null || !c.gameObject.activeInHierarchy) continue;
             Vector3 v = Vector3.ProjectOnPlane(c.position - origin, Vector3.up);
@@ -358,6 +373,7 @@ public class SonarDisplay : MonoBehaviour
     void Update()
     {
         if (active == null) return;
+        if (Time.time >= nextSearch) FindContacts();
         float dt = Time.deltaTime;
 
         // how fast each creature is moving (for passive listening)
@@ -387,7 +403,8 @@ public class SonarDisplay : MonoBehaviour
         {
             if (pending[i].returnTime > Time.time) continue;
             Paint(pending[i]);
-            pending.RemoveAt(i);
+            pending[i] = pending[pending.Count - 1];   // the order doesn't matter: fast remove
+            pending.RemoveAt(pending.Count - 1);
         }
 
         // ping ring on screen (outgoing wave)

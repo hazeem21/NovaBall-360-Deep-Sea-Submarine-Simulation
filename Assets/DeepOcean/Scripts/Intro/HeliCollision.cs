@@ -21,10 +21,18 @@ public class HeliCollision : MonoBehaviour
 
     /// <summary>True while it is resting on something below it (e.g. the helipad deck).</summary>
     public bool Grounded => grounded;
+    /// <summary>True while it is pushed back by anything.</summary>
+    public bool Touching => touching.Length > 0;
     /// <summary>World height of the bottom of the helicopter body (the skids).</summary>
     public float BottomY => body ? body.bounds.min.y : transform.position.y;
 
+    /// <summary>Flew into something new: point, direction away from it, speed into it (m/s). Used by HeliNovaFeed.</summary>
+    public event System.Action<Vector3, Vector3, float> Hit;
+
     readonly Collider[] hits = new Collider[32];
+    Vector3 lastPosition;
+    float lastTouch = -999f;
+    bool hasLast;
 
     void Awake()
     {
@@ -41,6 +49,8 @@ public class HeliCollision : MonoBehaviour
         grounded = false;
         touching = "";
         if (!body || !body.enabled) return;
+        Vector3 moved = hasLast ? transform.position - lastPosition : Vector3.zero;
+        Vector3 hitDir = Vector3.zero, hitPoint = Vector3.zero;
 
         for (int pass = 0; pass < 4; pass++)
         {
@@ -61,12 +71,20 @@ public class HeliCollision : MonoBehaviour
                 {
                     transform.position += dir * (dist + skin);
                     if (dir.y > 0.5f) grounded = true;
+                    if (hitDir == Vector3.zero) { hitDir = dir; hitPoint = centre - dir * half.magnitude; }
                     touching = other.name;
                     pushed = true;
                 }
             }
             if (!pushed) break;
         }
+
+        lastPosition = transform.position;
+        hasLast = true;
+        if (hitDir == Vector3.zero) return;
+        bool newHit = Time.time - lastTouch > 0.35f;   // leaning on a wall is one hit, not one every frame
+        lastTouch = Time.time;
+        if (newHit && Time.deltaTime > 0f) Hit?.Invoke(hitPoint, hitDir, Mathf.Max(0f, -Vector3.Dot(moved, hitDir)) / Time.deltaTime);
     }
 
     [ContextMenu("Fit box to model")]
@@ -76,7 +94,8 @@ public class HeliCollision : MonoBehaviour
         Bounds b = default;
         foreach (var mf in GetComponentsInChildren<MeshFilter>())
         {
-            if (!mf.sharedMesh || IsRotor(mf.transform)) continue;   // blades would make the box far too wide
+            // blades would make the box far too wide; the research details (antennas, lights, paint) are not the body
+            if (!mf.sharedMesh || IsRotor(mf.transform) || IsUnder(mf.transform, "ResearchUpgrade")) continue;
             Bounds mb = mf.sharedMesh.bounds;
             for (int i = 0; i < 8; i++)
             {
@@ -96,6 +115,13 @@ public class HeliCollision : MonoBehaviour
     {
         for (; t != null && t != transform; t = t.parent)
             if (t.name.Contains("Rotor")) return true;
+        return false;
+    }
+
+    bool IsUnder(Transform t, string name)
+    {
+        for (; t != null && t != transform; t = t.parent)
+            if (t.name == name) return true;
         return false;
     }
 }

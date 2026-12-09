@@ -29,6 +29,8 @@ Shader "Abyssal/Surface"
             float4 _AG_SurfWave;      // x: wave height, y: wavelength, z: speed, w: shore foam
             float4 _AG_SurfGrid;      // x: cells per side, y: radius (design units)
             sampler2D _AG_SeabedMap;  // seabed depth below the surface (design units), over the ground map's area
+                        samplerCUBE _AG_SkyCube;   // the scene's skybox
+            float4 _AG_SkyParams;      // x: rotation, y: brightness, z: reflection strength, w: 1 = sky found
 
             struct v2f
             {
@@ -108,6 +110,12 @@ Shader "Abyssal/Surface"
             // The sky seen in the water: the scene's sky (reflection probe), or a tropical sky gradient if there is none.
             float3 skyColour(float3 r)
             {
+                if (_AG_SkyParams.w > .5)
+                {
+                    float sn = sin(_AG_SkyParams.x), cs = cos(_AG_SkyParams.x);
+                    float3 q = float3(cs * r.x + sn * r.z, r.y, cs * r.z - sn * r.x);
+                    return texCUBElod(_AG_SkyCube, float4(q, 0.)).rgb * _AG_SkyParams.y;
+                }
                 float3 grad = lerp(float3(.78, .88, .96), float3(.30, .58, .92), sat(r.y * 1.6));
                 half4 probe = UNITY_SAMPLE_TEXCUBE_LOD(unity_SpecCube0, r, 1.);
                 float3 p = DecodeHDR(probe, unity_SpecCube0_HDR);
@@ -117,6 +125,7 @@ Shader "Abyssal/Surface"
             float4 frag(v2f i) : SV_Target
             {
                 UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(i);
+                clip(dryClip(i.wp));   // no sea inside the submarine cabin or a dry room (OceanCabinMask / OceanDryZones)
                 float3 v = i.wp - camPos(); float d = length(v); float3 V = v / d;
                 float fl = ss(260., 60., d);
                 float2 s = (tex2D(_AG_Water, i.wp.xz / 13.).ba + tex2D(_AG_Water, i.wp.zx / 4.7 + .2).ba * .7 + tex2D(_AG_Water, i.wp.xz / 37. + .6).ba * .8) * fl;
@@ -131,7 +140,7 @@ Shader "Abyssal/Surface"
                     float3 rr = refract(V, n, 1.33);
                     float sd = max(dot(rr, _AG_Sun.xyz), 0.);
                     float fr = pow(1. - sqrt(max(k, 0.)), 5.);
-                    float3 sky = (float3(.30, .78, 1.) * 1.3 * clamp(1. + 3.8 * (s.x * .6 - s.y * .8), .25, 3.) + float3(1., .95, .85) * (pow(sd, 60.) * 1.3 + pow(sd, 500.) * 12.)) * (1. - fr);
+                    float3 sky = (float3(.30, .78, 1.) * 1.3 * clamp(1. + 3.8 * (s.x * .6 - s.y * .8), .25, 3.) + float3(1., .95, .85) * (pow(sd, 60.) * 1.3 + pow(sd, 500.) * 12.)) * (1. - fr) * (1. - _AG_SunFade);
                     float z = zone(i.wp);
                     float3 R = reflect(V, n);
                     float3 refl = fogIn(i.wp + float3(0., -.01, 0.), R, 300., z) * 1.15;
@@ -142,7 +151,8 @@ Shader "Abyssal/Surface"
                 // ================= FROM ABOVE: tropical water, coloured by the real depth below =================
                 float3 wn;
                 waves(i.wp.xz * agS(), ss(600., 150., d * agS()), wn);   // the swell's slope per pixel (crisp highlights)
-                float3 n = normalize(float3(wn.x + s.x * .5, wn.y, wn.z + s.y * .5));
+                float rip = lerp(.5, .12, _AG_SkyParams.z);
+                float3 n = normalize(float3(wn.x + s.x * rip, wn.y, wn.z + s.y * rip));
                 float depth = seabedDepth(i.wp.xz);                      // metres of water under this point
 
                 // light turquoise (cetek) -> bright aqua -> deep ocean blue, overlapping smooth ramps (no bands)
@@ -159,6 +169,7 @@ Shader "Abyssal/Surface"
                 // sky reflection (Fresnel: little straight down, most at a slant) and the sun's glint
                 float NdV = sat(dot(-V, n));
                 float F = .02 + .98 * pow(1. - NdV, 5.);
+                F = lerp(F, 1., _AG_SkyParams.z);
                 float3 R = reflect(V, n); R.y = abs(R.y);
                 float3 refl = skyColour(R);
                 float glint = pow(sat(dot(R, _AG_Sun.xyz)), 900.) * 30. + pow(sat(dot(R, _AG_Sun.xyz)), 90.) * .6;

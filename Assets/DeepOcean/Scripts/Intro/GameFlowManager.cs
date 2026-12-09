@@ -45,6 +45,10 @@ public class GameFlowManager : MonoBehaviour
     public HeliAutopilotApproach autopilot;
     [Tooltip("Seconds of hovering at the start (to look around) before the autopilot flies off.")]
     public float autopilotStartDelay = 3f;
+    [Tooltip("Ticked: move the stick, pedals or movement keys and YOU fly (same controls as the submarine). " +
+             "The autopilot key (L) gives it back to the autopilot.")]
+    public bool pilotCanTakeOver = true;
+    public Key autopilotKey = Key.L;
 
     [Header("Skip helicopter (straight to the crane claw)")]
     [Tooltip("Master switch. Unticked: the player can never skip (no button, no F9).")]
@@ -99,6 +103,9 @@ public class GameFlowManager : MonoBehaviour
     bool subWasKinematic;
     bool autopilotLanded;
     bool skipping;
+    bool tookOver;
+    Vector3 lastHeliPos;
+    float heliSpeed;
 
     bool UsingAutopilot => useAutopilot && autopilot != null;
 
@@ -176,15 +183,50 @@ public class GameFlowManager : MonoBehaviour
 
         var kb = Keyboard.current;
         if (kb != null && kb[skipKey].wasPressedThisFrame) SkipToCrane();
+        if (stage == Stage.FlyingHelicopter) CheckTakeOver(kb);
         // Release key comes from the controls list (R by default, rebindable in F10 like every other button).
         if (stage == Stage.HangingOnCrane && SubControls.Pressed(SubControls.Release))
             StartCoroutine(ReleaseSubmarine());
     }
 
+    // ================================================================== you or the autopilot
+    void CheckTakeOver(Keyboard kb)
+    {
+        if (!pilotCanTakeOver || !autopilot || !heliFlight) return;
+        Vector3 moved = heliFlight.transform.position - lastHeliPos;
+        lastHeliPos = heliFlight.transform.position;
+        if (Time.deltaTime > 0f) heliSpeed = Vector3.Dot(moved, heliFlight.transform.forward) / Time.deltaTime;
+
+        if (useAutopilot && Time.timeSinceLevelLoad > 1f && PilotMoves())
+        {
+            useAutopilot = false;                   // also stops StartAutopilot below
+            tookOver = true;
+            autopilot.enabled = false;
+            heliFlight.enabled = true;
+            heliFlight.SetSpeed(heliSpeed);
+        }
+        else if (tookOver && !useAutopilot && kb != null && kb[autopilotKey].wasPressedThisFrame)
+        {
+            useAutopilot = true;
+            heliFlight.enabled = false;
+            autopilot.enabled = true;
+            autopilot.StartApproach();
+        }
+    }
+
+    // The throttle levers don't count: they rest anywhere, so they would take over by themselves.
+    static bool PilotMoves()
+    {
+        const float firm = 0.4f;
+        return Mathf.Abs(SubControls.Axis(SubControls.ForwardBack)) > firm || Mathf.Abs(SubControls.Axis(SubControls.Pitch)) > firm
+            || Mathf.Abs(SubControls.Axis(SubControls.Roll)) > firm || Mathf.Abs(SubControls.Axis(SubControls.Yaw)) > firm
+            || Mathf.Abs(SubControls.Axis(SubControls.Heave)) > firm || Mathf.Abs(SubControls.Axis(SubControls.Sway)) > firm;
+    }
+
     IEnumerator StartAutopilot()
     {
         yield return new WaitForSeconds(autopilotStartDelay);
-        if (stage == Stage.FlyingHelicopter && autopilot && !autopilot.IsActive) autopilot.StartApproach();
+        if (stage == Stage.FlyingHelicopter && useAutopilot && autopilot && !autopilot.IsActive) autopilot.StartApproach();
     }
 
     void OnAutopilotLanded() => autopilotLanded = true;
@@ -363,7 +405,7 @@ public class GameFlowManager : MonoBehaviour
         submarine.rotation = level;
     }
 
-    float SurfaceY(Vector3 p)
+    public float SurfaceY(Vector3 p)
     {
         if (!autoSeaLevel) return seaLevelY;
         URPOcean ocean = URPOcean.Instance;

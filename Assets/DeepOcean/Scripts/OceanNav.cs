@@ -17,6 +17,9 @@ public static class OceanNav
     static readonly RaycastHit[] hits = new RaycastHit[16];
     static readonly NavMeshPath path = new NavMeshPath();
 
+    /// <summary>Layers that never hold rock (the OceanViz fish): skipped, so hundreds of fish don't slow the checks down.</summary>
+    public static int SkipLayers;
+
     /// <summary>An obstacle is anything solid that isn't a creature or a moving body (the submarine).</summary>
     public static bool IsObstacle(Collider c) =>
         c != null && !c.isTrigger && !MarineCreature.IsCreature(c) && c.attachedRigidbody == null;
@@ -34,7 +37,7 @@ public static class OceanNav
             }
         }
 
-        int n = Physics.RaycastNonAlloc(p + Vector3.up * 50f, Vector3.down, hits, 3000f, ~0, QueryTriggerInteraction.Ignore);
+        int n = Physics.RaycastNonAlloc(p + Vector3.up * 50f, Vector3.down, hits, 3000f, ~SkipLayers, QueryTriggerInteraction.Ignore);
         float best = float.MaxValue;
         y = 0f;
         for (int i = 0; i < n; i++)
@@ -51,7 +54,7 @@ public static class OceanNav
         Vector3 d = b - a;
         float dist = d.magnitude;
         if (dist < 0.01f) return false;
-        int n = Physics.SphereCastNonAlloc(a, Mathf.Max(0.05f, radius), d / dist, hits, dist, ~0, QueryTriggerInteraction.Ignore);
+        int n = Physics.SphereCastNonAlloc(a, Mathf.Max(0.05f, radius), d / dist, hits, dist, ~SkipLayers, QueryTriggerInteraction.Ignore);
         for (int i = 0; i < n; i++)
             if (IsObstacle(hits[i].collider) && hits[i].distance > 0f) return true;
         return false;
@@ -84,6 +87,7 @@ public static class OceanNav
             float y = Mathf.Lerp(from.y, to.y, t);
             route.Add(new Vector3(c.x, Mathf.Max(y, c.y + clearance), c.z));
         }
+        if (route.Count == 0) return false;   // start and end are the same spot on the NavMesh
         if (!onSeabed) route[route.Count - 1] = to;
         return route.Count > 0;
     }

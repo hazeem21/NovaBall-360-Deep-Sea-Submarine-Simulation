@@ -56,7 +56,7 @@ Other packages (installed automatically from `Packages/manifest.json`): AI Navig
    If models appear pink or missing, run `git lfs pull` inside the project folder.
 2. Open the folder in **Unity Hub** with Unity 6000.3.27f2. The first import takes a while.
 3. Open the scene **`Assets/DeepOcean/Scenes/DeepOcean_Main_Abyssal.unity`** and press Play.
-   The Abyssal world (`AbyssalEnvironment.unity`) loads by itself.
+   The Abyssal world is built into this scene and generates itself at runtime.
 
 ---
 

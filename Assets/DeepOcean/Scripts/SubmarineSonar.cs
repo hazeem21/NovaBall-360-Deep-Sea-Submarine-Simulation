@@ -22,7 +22,7 @@ using UnityEngine.Rendering.HighDefinition;
 public class SubmarineSonar : MonoBehaviour
 {
     [Header("Sonar")]
-    [Tooltip("The sonar sphere starts at this radius (m) around the submarine, and nothing closer is detected.")]
+    [Tooltip("Nothing closer than this (m) is detected. (The visible wave always starts just outside the hull.)")]
     public float minSonarRange = 1f;
     [Tooltip("The sonar sphere grows to this radius (m); things up to here are detected.")]
     public float maxSonarRange = 45f;
@@ -90,11 +90,13 @@ public class SubmarineSonar : MonoBehaviour
     static readonly int ForwardId = Shader.PropertyToID("_SonarForward");
     static readonly int OriginId = Shader.PropertyToID("_SonarOrigin");
     static readonly int RadiusId = Shader.PropertyToID("_SonarRadius");
+    static readonly int HullId   = Shader.PropertyToID("_SonarHull");
     static readonly int FadeId   = Shader.PropertyToID("_SonarFade");
 
     void Start()
     {
         submarine = GetComponent<SubmarineController>();
+        hullBox = GetComponent<BoxCollider>();
         CreateWave();
 
         if (pingClip != null)
@@ -136,6 +138,12 @@ public class SubmarineSonar : MonoBehaviour
         pingAction?.Dispose();
         if (wave != null) Destroy(wave.gameObject);
     }
+
+    // The hull, from the submarine's Box Collider: the wave starts outside it and is never drawn inside it.
+    BoxCollider hullBox;
+    Vector3 WaveCentre => hullBox != null ? transform.TransformPoint(hullBox.center) : transform.position;
+    float WaveStart => Mathf.Min(maxSonarRange * 0.5f, hullBox != null
+        ? Mathf.Max(minSonarRange, Vector3.Scale(hullBox.size, transform.lossyScale).magnitude * 0.5f) : Mathf.Max(0.1f, minSonarRange));
 
     void CreateWave()
     {
@@ -209,11 +217,11 @@ public class SubmarineSonar : MonoBehaviour
     {
         Pinged?.Invoke(transform.position, maxSonarRange);
         pingTimer = 0f;
-        waveRadius = Mathf.Max(0.1f, minSonarRange);   // the sphere comes out of the submarine at 1 m
+        waveRadius = WaveStart;   // the sphere starts just outside the hull
         expanding = true;
         if (wave != null)
         {
-            wave.position = transform.position;
+            wave.position = WaveCentre;
             wave.gameObject.SetActive(true);
         }
 
@@ -252,9 +260,10 @@ public class SubmarineSonar : MonoBehaviour
     void AnimateWave()
     {
         if (!expanding || wave == null) return;
+        wave.position = WaveCentre;   // the submarine can be faster than the wave: keep it around us, or we'd fly through it
 
         waveRadius += waveExpandSpeed * Time.deltaTime;
-        float progress = Mathf.Clamp01(Mathf.InverseLerp(minSonarRange, maxSonarRange, waveRadius));
+        float progress = Mathf.Clamp01(Mathf.InverseLerp(WaveStart, maxSonarRange, waveRadius));
         float fade = 1f - progress * progress;   // fades out near the maximum range
 
         if (urpScan)
@@ -263,6 +272,11 @@ public class SubmarineSonar : MonoBehaviour
             wave.localScale = Vector3.one * waveRadius * 2f;   // a sphere's diameter = 2 x radius
             waveMat.SetVector(OriginId, wave.position);
             waveMat.SetFloat(RadiusId, waveRadius);
+            // World -> hull box (inside = -0.5 to 0.5), 4% bigger than the collider.
+            Matrix4x4 hull = hullBox != null
+                ? transform.localToWorldMatrix * Matrix4x4.TRS(hullBox.center, Quaternion.identity, hullBox.size * 1.04f)
+                : Matrix4x4.TRS(transform.position, Quaternion.identity, Vector3.one * 6f);
+            Shader.SetGlobalMatrix(HullId, hull.inverse);
             waveMat.SetFloat(FadeId, fade);
             waveMat.SetColor("_ScanColor", scanColor);
             waveMat.SetFloat("_Intensity", scanBrightness);

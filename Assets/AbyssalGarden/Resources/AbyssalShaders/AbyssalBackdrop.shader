@@ -1,4 +1,4 @@
-// Fullscreen background drawn before everything else: the water in-scattering for each view direction, so the
+// Fullscreen background, drawn after the skybox (so the sky never shows under water) and only where nothing solid is: the water in-scattering for each view direction, so the
 // distance fades to the right colour at every depth (bright cyan near the surface, black in the deep, and the
 // faint blue glow far overhead when you look up the Blue Hole from the abyss).
 Shader "Abyssal/Backdrop"
@@ -6,10 +6,10 @@ Shader "Abyssal/Backdrop"
     Properties { }
     SubShader
     {
-        Tags { "RenderType" = "Background" "Queue" = "Background" }
+        Tags { "RenderType" = "Background" "Queue" = "Transparent-499" }
         Pass
         {
-            Cull Off ZWrite Off ZTest Always
+            Cull Off ZWrite Off ZTest LEqual
             CGPROGRAM
             #pragma target 4.5
             #pragma vertex vert
@@ -22,7 +22,7 @@ Shader "Abyssal/Backdrop"
                 AG_STEREO_INSTANCE(iid);
                 UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(o);
                 float2 p = float2((vid & 1u) * 4. - 1., (vid >> 1u) * 4. - 1.);
-                o.pos = float4(p, UNITY_NEAR_CLIP_VALUE, 1.);
+                o.pos = float4(p, UNITY_NEAR_CLIP_VALUE > .5 ? 5e-6 : .999995, 1.);
                 o.ndc = p;
                 return o;
             }
