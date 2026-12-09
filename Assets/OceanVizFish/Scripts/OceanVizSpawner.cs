@@ -107,6 +107,13 @@ public class OceanVizSpawner : MonoBehaviour
         OceanVizSchool.SetCameraArea(true, eye, library.areaRadius, library.areaHalfHeight);
         OceanVizSchool.SubmarineClearance = Mathf.Max(0f, library.submarineClearance);
 
+  
+        // Don't spawn, move or clean up any fish when above water
+        // Why: in  helicopter, camera moves fast, fish keep getting "left behind", and the spawner searched for new spots every frame (~8 ms per frame for nothing).
+        // OceanVizWorld.SurfaceY = the sea level the fish code already uses (0 in this scene). The +1 m margin keeps it running while the sub bobs right at the surface.
+        if (eye.y > OceanVizWorld.SurfaceY + 1f) return;
+     
+
         if (Time.time >= nextCheck)
         {
             nextCheck = Time.time + Mathf.Max(0.05f, library.checkInterval);

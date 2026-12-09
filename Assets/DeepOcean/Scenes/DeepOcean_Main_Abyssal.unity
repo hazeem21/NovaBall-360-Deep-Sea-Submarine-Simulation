@@ -5473,6 +5473,7 @@ GameObject:
   - component: {fileID: 157207115}
   - component: {fileID: 157207116}
   - component: {fileID: 157207117}
+  - component: {fileID: 157207118}
   m_Layer: 0
   m_Name: Sun
   m_TagString: Untagged
@@ -5862,6 +5863,21 @@ MonoBehaviour:
   m_ShadowLayerMask: 1
   m_RenderingLayers: 1
   m_ShadowRenderingLayers: 1
+--- !u!114 &157207118
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 157207112}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c1ea755e4d47d3c4eaef2e1056db8f21, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::DeepSunSwitch
+  offBelowMetres: 60
+  onAboveMetres: 50
+  checkEvery: 0.5
 --- !u!1 &157463250
 GameObject:
   m_ObjectHideFlags: 0
@@ -44332,7 +44348,7 @@ Transform:
   m_GameObject: {fileID: 1076741497}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 1068.0308, y: 107.14022, z: -205.76355}
+  m_LocalPosition: {x: 15.99916, y: 14.10427, z: 4.552163}
   m_LocalScale: {x: 4000, y: 4000, z: 4000}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -84017,9 +84033,9 @@ MonoBehaviour:
   m_EditorClassIdentifier: AbyssalGarden.Runtime::AbyssalGarden.AbyssalWorld
   sizeSettings: {fileID: 11400000, guid: a10e9de7529344f49f62947911296683, type: 2}
   worldScaleInUse: 5
-  detail: 0
-  drawDistance: 1
-  lightShaftSteps: 18
+  detail: 2
+  drawDistance: 0.85
+  lightShaftSteps: 10
   buildOnPlay: 1
   previewInEditor: 1
   diver: {fileID: 0}
@@ -98358,6 +98374,10 @@ MonoBehaviour:
   fullAuthoritySpeed: 4
   levelGain: 3
   smoothRotation: 1
+  allowManualRoll: 0
+  autoLevelRoll: 1
+  autoLevelRollGain: 2
+  bankInTurns: 0
   surgeSpeedScale: 2.5
   heaveSpeedScale: 5
   swaySpeedScale: 3
