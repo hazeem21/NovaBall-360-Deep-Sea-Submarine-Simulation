@@ -101,6 +101,12 @@ public class GameFlowManager : MonoBehaviour
 
     Rigidbody subBody;
     bool subWasKinematic;
+    Vector3 craneLocalPos; 
+    Quaternion craneLocalRot;
+
+    [Tooltip("Seconds the 'Return to crane' button must be held, so it can't happen by accident.")]
+    public float resetHoldSeconds = 1.5f;
+    float resetHeld;   // how long it has been held so far (s)
     bool autopilotLanded;
     bool skipping;
     bool tookOver;
@@ -133,6 +139,8 @@ public class GameFlowManager : MonoBehaviour
 
         // Hang the submarine on the claw and turn off its driving
         submarine.SetParent(claw.transform, true);
+        craneLocalPos = submarine.localPosition; 
+        craneLocalRot = submarine.localRotation; 
         subBody.isKinematic = true;
         subController.enabled = false;
         // The Orientation Cube's own movement: found by itself if you left the list empty.
@@ -187,6 +195,10 @@ public class GameFlowManager : MonoBehaviour
         // Release key comes from the controls list (R by default, rebindable in F10 like every other button).
         if (stage == Stage.HangingOnCrane && SubControls.Pressed(SubControls.Release))
             StartCoroutine(ReleaseSubmarine());
+        // RESET TO CRANE: count up while the button is held, start over when it is let go.
+        if (SubControls.Held(SubControls.ReturnToCrane)) resetHeld += Time.deltaTime;
+        else resetHeld = 0f;
+        if (resetHeld >= resetHoldSeconds) { resetHeld = 0f; ResetToCrane(); }
     }
 
     // ================================================================== you or the autopilot
@@ -348,6 +360,7 @@ public class GameFlowManager : MonoBehaviour
 
     IEnumerator ReleaseSubmarine()
     {
+
         stage = Stage.Dropping;
         if (oceanAudio) oceanAudio.PlayClawRelease();
         SetAudio(OceanAudioManager.AudioMode.Ocean);              // crane sound fades, ocean sounds take over
@@ -360,6 +373,60 @@ public class GameFlowManager : MonoBehaviour
         subController.enabled = true;               // the normal submarine controls take over
         SetMovementScripts(true);                   // and the submarine's own movement scripts, if it has any
         stage = Stage.Diving;
+    }
+
+    // ================================================================== reset to crane
+    // RESET TO CRANE: the "load" button. Puts the sub back on the claw, exactly where it hung
+    // at the start (the spot saved in Start), ready to be dropped again with R.
+    bool resetting;   // true while a reset is running, so pressing twice does nothing
+
+    public void ResetToCrane()
+    {
+        // Only once the sub has left the claw (dropping or diving), and never twice at once.
+        if (resetting || (stage != Stage.Dropping && stage != Stage.Diving)) return;
+        resetting = true;
+        StopAllCoroutines();          // stop a fall/splash that may still be running
+        StartCoroutine(ResetRoutine());
+    }
+
+    IEnumerator ResetRoutine()
+    {
+        // 1. Fade to black, so the player doesn't see the sub jump.
+        if (fader) yield return fader.FadeTo(1f);
+
+        // 2. Take the controls away and stop the sub dead.
+        SetMovementScripts(false);
+        subController.enabled = false;
+        var loco = submarine.GetComponent<SubmarineLocomotion>();
+        if (loco) loco.SlowTo(0f, float.MaxValue);   // brake to 0 m/s in one go
+
+        // 3. Hook it back on the claw, in the saved spot ("load").
+        submarine.SetParent(claw.transform, true);
+        submarine.localPosition = craneLocalPos;
+        submarine.localRotation = craneLocalRot;
+        subBody.isKinematic = true;                  // physics off again, so it hangs
+
+        // 4. The claw fingers close around it again.
+        yield return claw.Close();
+
+        // 5. Fresh start: the Megalodon forgets the hunt and swims home, and the hull is repaired.
+        foreach (var meg in FindObjectsByType<MegalodonChase>(FindObjectsSortMode.None))
+        {
+            meg.ResetChase();   // stop hunting, back to roaming
+            meg.GoHome();       // swim home and leave us alone for a while
+        }
+        var hull = FindFirstObjectByType<HullIntegrity>();
+        if (hull) hull.Repair();                      // back to 100 %
+
+        // 6. Player in the sub seat, crane sounds back on, and R drops it again (see Update).
+        SitIn(subSeat);
+        SetAudio(OceanAudioManager.AudioMode.OnCrane);
+        stage = Stage.HangingOnCrane;
+
+        // 7. Fade back in.
+        yield return new WaitForSeconds(0.5f);
+        if (fader) yield return fader.FadeTo(0f);
+        resetting = false;
     }
 
     // A real drop: gravity (with a little air drag), the nose tipping down, a hit on the water, a plunge under the

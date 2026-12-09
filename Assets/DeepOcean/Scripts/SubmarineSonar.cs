@@ -194,7 +194,7 @@ public class SubmarineSonar : MonoBehaviour
 
     void Update()
     {
-        bool lightsOff = submarine != null && !submarine.headlightsOn;
+        bool lightsOff = submarine != null && submarine.enabled && !submarine.headlightsOn; // only once the sub has been dropped (the controller turn off while hangs on the crane)
         if (autoPingAlways || (autoPingWhenLightsOff && lightsOff))
         {
             pingTimer += Time.deltaTime;

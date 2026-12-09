@@ -66,7 +66,7 @@ public static class SubControls
     public const string SonarPing = "Active sonar ping";
     public const string SwitchCamera = "Switch camera";
     public const string Release = "Release from crane";   // intro: the crane claw lets go of the sub (GameFlowManager)
-
+    public const string ReturnToCrane = "Return to crane (hold)";   // reset: back onto the crane claw (GameFlowManager)
     // How many binding slots every row has.
     public const int Slots = 2;
 
@@ -159,6 +159,7 @@ public static class SubControls
         Button(SonarPing, "<Keyboard>/tab", S + "trigger");          // stick trigger TG1
         Button(SwitchCamera, "<Keyboard>/v", S + "button19");        // stick H4 pushed in
         Button(Release, "<Keyboard>/r", "");                         // drop the sub from the crane at the start
+        Button(ReturnToCrane, "<Keyboard>/backspace", "");          // hold to reset to the crane; map a HOTAS button in F10
 
         Load();          // apply the player's saved changes on top of the defaults
         map.Enable();
@@ -254,6 +255,7 @@ public static class SubControls
         { SonarPing,     "Sonar ping" },
         { SwitchCamera,  "Switch camera (inside / outside)" },
         { Release,       "Release (crane drops the sub)" },
+        { ReturnToCrane, "Return to crane (hold 1.5 s: reset the dive)" },
     };
 
     // The on-screen text for a row (falls back to its real name if it has no label).

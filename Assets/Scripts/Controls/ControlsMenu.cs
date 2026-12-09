@@ -91,6 +91,13 @@ public class ControlsMenu : MonoBehaviour
         if (GUILayout.Toggle(tab == 0, "Bindings", GUI.skin.button, GUILayout.Width(140))) tab = 0;
         if (GUILayout.Toggle(tab == 1, "Input monitor", GUI.skin.button, GUILayout.Width(140))) tab = 1;
         GUILayout.Space(20);
+        // RESET TO CRANE: one click puts the sub back on the crane claw (no hold needed with the mouse).
+        if (GUILayout.Button("Return to crane", GUILayout.Width(140)))
+        {
+            var flow = FindFirstObjectByType<GameFlowManager>();
+            if (flow) flow.ResetToCrane();
+            SetOpen(false);   // close the menu so you can watch the fade
+        }
         if (GUILayout.Button("Close (F10)", GUILayout.Width(120))) SetOpen(false);
         GUILayout.EndHorizontal();
 
