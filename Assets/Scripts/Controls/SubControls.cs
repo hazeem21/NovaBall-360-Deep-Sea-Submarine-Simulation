@@ -309,13 +309,31 @@ public static class SubControls
         return Mathf.Clamp01((v + 1f) * 0.5f);
     }
 
+    // Where the throttle levers' "stop" is.
+    // true  = the MIDDLE of the lever travel is neutral: push forward = ahead, pull back = astern (zem, 2026-12-11).
+    // false = the old way: lever fully back = stop, forward = ahead, astern only while Reverse is held.
+    public static bool LeverNeutralAtMiddle = true;
+    const float NeutralDeadZone = 0.05f;   // +-5% around the middle still counts as stop (a real lever never sits exactly at 50%)
+
+    // One lever as the sub should use it: 0..1 (old way) or -1 astern .. 0 stop .. +1 ahead (middle-neutral).
+    static float LeverDrive(string name)
+    {
+        if (!LeverNeutralAtMiddle) return Lever(name);
+        InputAction a = Get(name);
+        if (a == null || a.activeControl == null) return 0f;          // not reported yet: stop (never full astern by accident)
+        float centred = Lever(name) * 2f - 1f;                         // 0..1 -> -1..1, 0.5 -> 0
+        if (Mathf.Abs(centred) < NeutralDeadZone) return 0f;
+        // rescale so just outside the dead zone is still a gentle push, and the ends are still full power
+        return Mathf.Sign(centred) * (Mathf.Abs(centred) - NeutralDeadZone) / (1f - NeutralDeadZone);
+    }
+
     // Forward / back for the sub, all sources combined (-1..1):
     // keyboard W/S + throttle levers (average, reversed while Reverse is held) - toe brakes.
     public static float Surge()
     {
         float levers = 0f; int count = 0;
-        if (Get(LeftLever).controls.Count > 0) { levers += Lever(LeftLever); count++; }
-        if (Get(RightLever).controls.Count > 0) { levers += Lever(RightLever); count++; }
+        if (Get(LeftLever).controls.Count > 0) { levers += LeverDrive(LeftLever); count++; }
+        if (Get(RightLever).controls.Count > 0) { levers += LeverDrive(RightLever); count++; }
         if (count > 0) levers /= count;
         if (Held(Reverse)) levers = -levers;
         float brake = Mathf.Max(Lever(LeftBrake), Lever(RightBrake));

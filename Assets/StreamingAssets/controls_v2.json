@@ -8,6 +8,18 @@
             "processors": ""
         },
         {
+            "action": "Forward (main propeller ahead)",
+            "slot": 1,
+            "path": "<Joystick>{WarthogThrottle}/rz",
+            "processors": "axisDeadzone(min=0.08),invert,clamp(min=0,max=1)"
+        },
+        {
+            "action": "Back (main propeller astern)",
+            "slot": 1,
+            "path": "<Joystick>{WarthogThrottle}/rz",
+            "processors": "axisDeadzone(min=0.08),clamp(min=0,max=1)"
+        },
+        {
             "action": "Propeller throttle (port)",
             "slot": 0,
             "path": "",
