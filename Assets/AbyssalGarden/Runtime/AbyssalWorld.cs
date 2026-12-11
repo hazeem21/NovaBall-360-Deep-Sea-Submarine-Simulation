@@ -1,5 +1,13 @@
 // Builds the whole world procedurally (on worker threads where it can) and draws it for every camera.
 // Put it on one GameObject in the scene (the "Abyssal Garden > Create Scene" menu does this for you).
+//
+// OPTIMIZED VERSION. Changes are marked with "OPT:" comments:
+//   - the build leaves some CPU cores free, so the game stays smooth while the world is built
+//   - mesh colliders are cooked on worker threads (Physics.BakeMesh) instead of on the main thread
+//   - from above the sea (helicopter, crane) the creatures / bubbles / jellies are not drawn and plants/props
+//     are drawn at a shorter distance
+//   - the sea-surface grid resolution is adjustable
+//   - no per-frame garbage in Update()
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -27,10 +35,29 @@ namespace AbyssalGarden
         [Range(0.5f, 1.5f), Tooltip("Scales the draw distance of plants and props.")] public float drawDistance = 1;
         [Range(6, 48)] public int lightShaftSteps = 28;
 
+        // OPT: performance settings
+        [Header("Performance")]
+        [Tooltip("Camera ABOVE the sea (helicopter, crane): don't draw the creatures, bubbles, glints and jellies. " +
+                 "You can't see them from up there, and they cost draw calls.")]
+        public bool hideCreaturesAboveWater = true;
+        [Range(0.2f, 1f), Tooltip("Camera ABOVE the sea: scales the draw distance of rocks, kelp and props. 1 = same as underwater.")]
+        public float aboveWaterDrawScale = 0.5f;
+        [Tooltip("CPU cores kept free for the game while the world is built. Higher = smoother start, a slightly longer build. " +
+                 "(The Editor preview build always uses all cores.)")]
+        [Range(0, 8)] public int coresLeftFree = 3;
+        [Tooltip("Cook the terrain mesh colliders on worker threads (Physics.BakeMesh) instead of on the main thread. " +
+                 "Removes most of the stutter while the cliffs are raised.")]
+        public bool bakeCollidersOnWorkers = true;
+        [Range(60, 220), Tooltip("Sea surface wave mesh: cells x cells quads around the camera. 220 = original look; 160 = about half the vertices.")]
+        public int surfaceCells = 160;
+        [Tooltip("Don't draw the world for cameras that render into a texture (instrument screens). Leave OFF unless you know " +
+                 "none of your screens show the sea. Those cameras would otherwise draw the whole world again.")]
+        public bool skipRenderTextureCameras = false;
+
         [Header("Scene")]
         public bool buildOnPlay = true;
         [Tooltip("Also build the world in Edit mode, so it shows in the Scene and Game views without pressing Play. It rebuilds by itself after script reloads, opening the scene and leaving Play mode.")]
-        public bool previewInEditor = true;
+        public bool previewInEditor = false;   // OPT: off by default (a rebuild on every script reload is slow and can crash the Editor)
         public DiverController diver;
         public DiveHUD hud;
         [Tooltip("Viewpoint the diver starts at (0-5 garden, 6 rim, 7 twilight, 8 midnight, 9 abyss, 10 hadal).")] public int startView = 0;
@@ -112,13 +139,20 @@ namespace AbyssalGarden
         Material surfaceMat, backdropMat, raysMat, bakeMat;
         RenderTexture detailRT, waterRT;
         Texture2D groundMap, seabedMap; Texture3D volume;
-        const int SurfaceCells = 220;   // the sea surface wave mesh: cells x cells quads around the camera
+        int SurfaceCells => Mathf.Clamp(surfaceCells, 60, 220);   // OPT: adjustable (was a constant 220)
         readonly Plane[] planes = new Plane[6];
         SubmarineLightBridge lightBridge; bool bridgeLooked;
         int lastWaterFrame = -1;
         Vector3 viewOrigin;            // the Origin the ViewPos / ViewLook lists were made for
         bool warnedRotation;
         float Det => (detail == Detail.High ? 1f : detail == Detail.Medium ? 0.85f : 0.7f) * drawDistance;
+
+        // OPT: batches before this index are set pieces (visible from above); from here on: creatures + sprites (underwater only)
+        int firstCreatureBatch;
+        // OPT: limits the worker threads of the build, so the main thread and the render thread keep getting CPU time
+        static ParallelOptions Po = new ParallelOptions();
+        // OPT: was allocated every frame in Update()
+        static readonly KeyCode[] ViewKeys = { KeyCode.Alpha1, KeyCode.Alpha2, KeyCode.Alpha3, KeyCode.Alpha4, KeyCode.Alpha5, KeyCode.Alpha6, KeyCode.Alpha7, KeyCode.Alpha8, KeyCode.Alpha9, KeyCode.Alpha0, KeyCode.Minus };
 
         // ---------------------------------------------------------------- lifecycle
         void OnValidate()
@@ -211,6 +245,7 @@ namespace AbyssalGarden
             Ready = false;
             foreach (var l in layers) l.Dispose(); layers.Clear();
             foreach (var b in batches) b.Dispose(); batches.Clear();
+            firstCreatureBatch = 0;
             foreach (var o in owned) if (o != null) { if (Application.isPlaying) Destroy(o); else DestroyImmediate(o); }
             owned.Clear();
             if (terrainRoot != null) { if (Application.isPlaying) Destroy(terrainRoot); else DestroyImmediate(terrainRoot); }
@@ -236,6 +271,8 @@ namespace AbyssalGarden
             var sw = System.Diagnostics.Stopwatch.StartNew(); string tm = "";
             void Mark(string what) { tm += $"{what} {sw.Elapsed.TotalSeconds:0.0}s, "; sw.Restart(); }
             int lv = (int)detail;
+            // OPT: leave some cores free while building in play mode (the editor preview / captures use them all)
+            Po = new ParallelOptions { MaxDegreeOfParallelism = sync ? -1 : Mathf.Max(1, SystemInfo.processorCount - coresLeftFree) };
             Layout.RefreshScale();
             float S = Layout.Scale; worldScaleInUse = S;
             Shader.SetGlobalFloat("_AG_Scale", S);
@@ -279,7 +316,7 @@ namespace AbyssalGarden
             foreach (var s in Wait(() =>
             {
                 int done = 0;
-                Parallel.For(0, ids.Count, i => { chunks[i] = F.Mesh(ids[i]); if (chunks[i] != null) F.Shade(chunks[i]); Progress = 0.4f + 0.15f * Interlocked.Increment(ref done) / ids.Count; });
+                Parallel.For(0, ids.Count, Po, i => { chunks[i] = F.Mesh(ids[i]); if (chunks[i] != null) F.Shade(chunks[i]); Progress = 0.4f + 0.15f * Interlocked.Increment(ref done) / ids.Count; });
             }, sync)) yield return s;
 
             // 3. terrain objects with colliders
@@ -294,6 +331,9 @@ namespace AbyssalGarden
             int nv = 0, made = 0;
             foreach (var c in chunks) if (c != null) nv += c.pos.Length;
             var allP = new Vector3[nv]; var allN = new Vector3[nv]; int off = 0;
+            // OPT: the objects are made first, the colliders are cooked on worker threads, and then added (cheap)
+            var madeObjects = new List<GameObject>(ids.Count);
+            var madeMeshes = new List<Mesh>(ids.Count);
             foreach (var c in chunks)
             {
                 if (c == null) continue;
@@ -307,9 +347,22 @@ namespace AbyssalGarden
                 go.AddComponent<MeshFilter>().sharedMesh = mesh;
                 var mr = go.AddComponent<MeshRenderer>(); mr.sharedMaterial = terrainMat; mr.shadowCastingMode = ShadowCastingMode.Off; mr.receiveShadows = false;
                 mr.lightProbeUsage = LightProbeUsage.Off; mr.reflectionProbeUsage = ReflectionProbeUsage.Off;
-                go.AddComponent<MeshCollider>().sharedMesh = mesh;
                 if (!Application.isPlaying) go.hideFlags = HideFlags.DontSave;
-                if (++made % 24 == 0) { Progress = 0.55f + 0.1f * made / Math.Max(1, ids.Count); if (!sync) yield return null; }
+                madeObjects.Add(go); madeMeshes.Add(mesh);
+                if (++made % 24 == 0) { Progress = 0.55f + 0.05f * made / Math.Max(1, ids.Count); if (!sync) yield return null; }
+            }
+
+            if (bakeCollidersOnWorkers && madeMeshes.Count > 0)
+            {
+                // Physics.BakeMesh is safe on worker threads. The MeshCollider below then finds the cooked data ready.
+                var meshIds = new int[madeMeshes.Count];
+                for (int i = 0; i < meshIds.Length; i++) meshIds[i] = madeMeshes[i].GetInstanceID();
+                foreach (var s in Wait(() => Parallel.For(0, meshIds.Length, Po, i => Physics.BakeMesh(meshIds[i], false)), sync)) yield return s;
+            }
+            for (int i = 0; i < madeObjects.Count; i++)
+            {
+                madeObjects[i].AddComponent<MeshCollider>().sharedMesh = madeMeshes[i];
+                if ((i + 1) % 24 == 0) { Progress = 0.6f + 0.05f * (i + 1) / Math.Max(1, madeObjects.Count); if (!sync) yield return null; }
             }
 
             // 4. shapes + population (single worker thread: they share the random stream)
@@ -393,6 +446,10 @@ namespace AbyssalGarden
             for (int i = 0; i < 12; i++)
                 if (solidNames[i] != null && W.Solids[i] != null && W.Solids[i].Count > 0)
                     batches.Add(new GpuBatch(SolidMat(), Ms[solidNames[i]], 0, W.Solids[i], 12, "_AG_Inst", 0));
+
+            // OPT: every batch added from here on is a creature or a sprite (underwater only)
+            firstCreatureBatch = batches.Count;
+
             // creatures
             var crMat = Own(new Material(creatureShader) { name = "AG Creatures" });
             var jellyMat = Own(new Material(creatureShader) { name = "AG Jellies", renderQueue = 3000 });
@@ -478,7 +535,7 @@ namespace AbyssalGarden
             for (int y = VY - 1; y >= 0; y--)
             {
                 int yy = y;
-                Parallel.For(0, VZ, z =>
+                Parallel.For(0, VZ, Po, z =>
                 {
                     for (int x = 0; x < VX; x++)
                     {
@@ -513,7 +570,7 @@ namespace AbyssalGarden
             var px = new Color[w * h];
             float sx = Layout.CX * Layout.CN * Layout.VS, sz = 400;
             const float maxDepth = 100f, step = 2f;   // deeper than this all looks the same (deep blue)
-            Parallel.For(0, h, j =>
+            Parallel.For(0, h, Po, j =>
             {
                 for (int i = 0; i < w; i++)
                 {
@@ -537,7 +594,7 @@ namespace AbyssalGarden
         {
             var px = new Color32[w * h];
             float sx = Layout.CX * Layout.CN * Layout.VS, sz = 400;
-            Parallel.For(0, h, j =>
+            Parallel.For(0, h, Po, j =>
             {
                 for (int i = 0; i < w; i++)
                 {
@@ -564,8 +621,7 @@ namespace AbyssalGarden
             SyncOrigin();
             if (!Ready || !Application.isPlaying) return;
             if (diver == null) return;
-            KeyCode[] keys = { KeyCode.Alpha1, KeyCode.Alpha2, KeyCode.Alpha3, KeyCode.Alpha4, KeyCode.Alpha5, KeyCode.Alpha6, KeyCode.Alpha7, KeyCode.Alpha8, KeyCode.Alpha9, KeyCode.Alpha0, KeyCode.Minus };
-            for (int i = 0; i < keys.Length && i < ViewPos.Count; i++) if (InputBridge.Pressed(keys[i])) GoToView(i);
+            for (int i = 0; i < ViewKeys.Length && i < ViewPos.Count; i++) if (InputBridge.Pressed(ViewKeys[i])) GoToView(i);
         }
 
         public void GoToView(int i)
@@ -600,6 +656,7 @@ namespace AbyssalGarden
             if (cam == null) return;
             OceanAtmosphere.SunFadesFrom = sunFadesFrom; OceanAtmosphere.SunGoneAt = sunGoneAt;
             if (cam.cameraType == CameraType.Preview || cam.cameraType == CameraType.Reflection) return;
+            if (skipRenderTextureCameras && cam.targetTexture != null) return;   // OPT: instrument-screen cameras
             if (!Ready) { DrawEarlySurface(cam); return; }
             SyncOrigin();
             if (Time.frameCount != lastWaterFrame) { lastWaterFrame = Time.frameCount; UpdateWater(Now); }
@@ -616,10 +673,16 @@ namespace AbyssalGarden
             Shader.SetGlobalFloat("_AG_ClipAboveWater", hideAboveWater ? 1f : 0f);
             CullingPlanes(cam, planes);
             int layer = gameObject.layer;
-            foreach (var l in layers) l.Draw(cam, planes, det, layer);
-            foreach (var b in batches) b.Draw(cam, layer);
-            var big = new Bounds(cam.transform.position, Vector3.one * 4000);
             bool underwater = Layout.DesignY(cam.transform.position.y) < 0;
+
+            // OPT: from above the sea, plants and props are drawn at a shorter distance...
+            float layerDet = underwater ? det : det * aboveWaterDrawScale;
+            foreach (var l in layers) l.Draw(cam, planes, layerDet, layer);
+            // ...and the creatures, bubbles and jellies are not drawn at all (you can't see them from the air)
+            int batchCount = (!underwater && hideCreaturesAboveWater) ? Mathf.Min(firstCreatureBatch, batches.Count) : batches.Count;
+            for (int i = 0; i < batchCount; i++) batches[i].Draw(cam, layer);
+
+            var big = new Bounds(cam.transform.position, Vector3.one * 4000);
             if (backdrop == BackdropMode.Always || (backdrop == BackdropMode.UnderwaterOnly && underwater))
                 Graphics.RenderPrimitives(new RenderParams(backdropMat) { worldBounds = big, camera = cam, layer = layer, shadowCastingMode = ShadowCastingMode.Off, receiveShadows = false }, MeshTopology.Triangles, 3, 1);
             if (drawWaterSurface)

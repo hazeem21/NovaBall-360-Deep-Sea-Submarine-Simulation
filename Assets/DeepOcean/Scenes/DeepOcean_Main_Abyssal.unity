@@ -65845,6 +65845,7 @@ MonoBehaviour:
   skipKey: 102
   submarine: {fileID: 5241839566692603118}
   subController: {fileID: 5241839566692603128}
+  sonar: {fileID: 0}
   claw: {fileID: 4485011231916031152}
   subMovementScripts: []
   autoSeaLevel: 1
@@ -75278,7 +75279,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::VRCockpitCamera
   seatedTracking: 1
-  lockHeadPosition: 1
+  lockHeadPosition: 0
   mouseLookWithoutHeadset: 1
   mouseSensitivity: 0.15
   maxLookUpDown: 80
@@ -85391,6 +85392,12 @@ MonoBehaviour:
   detail: 2
   drawDistance: 0.88
   lightShaftSteps: 28
+  hideCreaturesAboveWater: 1
+  aboveWaterDrawScale: 0.5
+  coresLeftFree: 3
+  bakeCollidersOnWorkers: 1
+  surfaceCells: 160
+  skipRenderTextureCameras: 0
   buildOnPlay: 1
   previewInEditor: 1
   diver: {fileID: 0}

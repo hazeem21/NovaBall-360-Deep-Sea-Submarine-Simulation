@@ -5,6 +5,10 @@ using UnityEngine.InputSystem;
 /// Runs the intro: fly the helicopter (HeliFlight, or the autopilot flies it) -> come down onto the Mana One pad ->
 /// fade into the submarine hanging on the crane claw -> press R to open the claw and drop into the sea -> dive.
 /// Optional: skip the helicopter part and go straight to the crane claw (button and / or F9, see "Skip helicopter").
+///
+/// SONAR: the (unchanged) SubmarineSonar component is switched OFF while you are in the helicopter / hanging on the
+/// crane / dropping, and switched ON when the dive starts. A disabled component does not ping, so no sonar code
+/// needs to be touched.
 public class GameFlowManager : MonoBehaviour
 {
     public enum Stage { FlyingHelicopter, SwitchingToSub, HangingOnCrane, Dropping, Diving }
@@ -65,6 +69,9 @@ public class GameFlowManager : MonoBehaviour
     [Header("Submarine + crane")]
     [Tooltip("Submarine_Rig")] public Transform submarine;
     [Tooltip("The SubmarineController on Submarine_Rig")] public SubmarineController subController;
+    [Tooltip("The SubmarineSonar on Submarine_Rig. Found automatically if empty. " +
+             "It is switched off until the dive starts, so it does not ping on the crane.")]
+    public SubmarineSonar sonar;
     [Tooltip("The CraneClaw on ManaOne_CraneClaw")] public CraneClaw claw;
     [Tooltip("Other scripts that MOVE the submarine (e.g. the Orientation Cube's SubmarineLocomotion and Rotator). " +
              "They are switched off while it hangs on the claw, and on when it hits the water.")]
@@ -124,11 +131,22 @@ public class GameFlowManager : MonoBehaviour
         // Set the sound stage before the audio manager starts, so no ocean sound leaks into the helicopter
         if (!oceanAudio) oceanAudio = FindFirstObjectByType<OceanAudioManager>();
         SetAudio(skipHelicopter ? OceanAudioManager.AudioMode.OnCrane : OceanAudioManager.AudioMode.Helicopter);
+
+        // Sonar off from the very first frame (helicopter + crane): a disabled component never pings.
+        if (!sonar && subController) sonar = subController.GetComponent<SubmarineSonar>();
+        if (!sonar && submarine) sonar = submarine.GetComponent<SubmarineSonar>();
+        SetSonar(false);
     }
 
     void SetAudio(OceanAudioManager.AudioMode mode)
     {
         if (oceanAudio) oceanAudio.SetMode(mode);
+    }
+
+    // Switch the submarine's sonar on or off (the sonar script itself is not changed).
+    void SetSonar(bool on)
+    {
+        if (sonar) sonar.enabled = on;
     }
 
     void Start()
@@ -143,6 +161,7 @@ public class GameFlowManager : MonoBehaviour
         craneLocalRot = submarine.localRotation; 
         subBody.isKinematic = true;
         subController.enabled = false;
+        SetSonar(false);   // again, in case something switched it back on after Awake
         // The Orientation Cube's own movement: found by itself if you left the list empty.
         if (subMovementScripts == null || subMovementScripts.Length == 0)
         {
@@ -372,6 +391,7 @@ public class GameFlowManager : MonoBehaviour
         subBody.isKinematic = subWasKinematic;
         subController.enabled = true;               // the normal submarine controls take over
         SetMovementScripts(true);                   // and the submarine's own movement scripts, if it has any
+        SetSonar(true);                             // the sonar starts working now that you are diving
         stage = Stage.Diving;
     }
 
@@ -397,6 +417,7 @@ public class GameFlowManager : MonoBehaviour
         // 2. Take the controls away and stop the sub dead.
         SetMovementScripts(false);
         subController.enabled = false;
+        SetSonar(false);   // sonar off again while it hangs on the claw (switched back on by ReleaseSubmarine)
         var loco = submarine.GetComponent<SubmarineLocomotion>();
         if (loco) loco.SlowTo(0f, float.MaxValue);   // brake to 0 m/s in one go
 
