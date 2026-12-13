@@ -65859,7 +65859,16 @@ MonoBehaviour:
   oceanAudio: {fileID: 1730362202}
   secondsBeforeSubmarine: 4
   skipHelicopter: 0
-  stage: 0
+  hullPanel: {fileID: 0}
+  powerPanel: {fileID: 0}
+  lifeSupportPanel: {fileID: 0}
+  showRestartButton: 1
+  restartKey: 94
+  confirmRestart: 1
+  restartSkipsHelicopter: 0
+  stage: 2
+  showAutopilotStatus: 0
+  resetHoldSeconds: 1.5
 --- !u!4 &1564286483
 Transform:
   m_ObjectHideFlags: 0
@@ -69485,8 +69494,8 @@ MonoBehaviour:
   size: {x: 0.16, y: 0.13}
   refreshInterval: 0.2
   showFloatingPanel: 0
-  safeImpactSpeed: 1.5
-  damagePerImpactSpeed: 2.5
+  safeImpactSpeed: 1
+  damagePerImpactSpeed: 1.5
   overDepthDamage: 0.15
   warningBelow: 60
   criticalBelow: 30
@@ -85345,6 +85354,7 @@ GameObject:
   - component: {fileID: 2006424593}
   - component: {fileID: 2006424592}
   - component: {fileID: 2006424591}
+  - component: {fileID: 2006424594}
   m_Layer: 0
   m_Name: Abyssal Garden
   m_TagString: Untagged
@@ -85450,6 +85460,22 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &2006424594
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2006424590}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5218f0f4bd39b8648aa8973307ea5513, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PerfOverlay
+  toggleKey: 96
+  renderScaleKey: 97
+  msaaKey: 98
+  shadowKey: 99
 --- !u!1 &2007542208
 GameObject:
   m_ObjectHideFlags: 0
@@ -98583,7 +98609,7 @@ GameObject:
   - component: {fileID: 5241839566692603129}
   - component: {fileID: 5241839566692603132}
   m_Layer: 0
-  m_Name: Orientation Cube
+  m_Name: Submarine
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0

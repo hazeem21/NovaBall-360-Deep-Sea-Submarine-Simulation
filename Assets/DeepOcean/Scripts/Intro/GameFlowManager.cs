@@ -1,6 +1,7 @@
 using System.Collections;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using UnityEngine.SceneManagement;
 
 /// Runs the intro: fly the helicopter (HeliFlight, or the autopilot flies it) -> come down onto the Mana One pad ->
 /// fade into the submarine hanging on the crane claw -> press R to open the claw and drop into the sea -> dive.
@@ -103,12 +104,31 @@ public class GameFlowManager : MonoBehaviour
     [Tooltip("Tick to start straight in the submarine on the crane (for testing).")]
     public bool skipHelicopter = false;
 
+    [Header("Cockpit systems (hull / battery / oxygen panels)")]
+    [Tooltip("Found automatically if empty. They are frozen until the dive starts, and refilled / repaired on 'Return to crane'.")]
+    public HullIntegrityPanel hullPanel;
+    public PowerPanel powerPanel;
+    public LifeSupportPanel lifeSupportPanel;
+
+    [Header("Restart (reload the whole simulator)")]
+    [Tooltip("Show a 'Restart' button in the desktop window (top right).")]
+    public bool showRestartButton = true;
+    [Tooltip("Keyboard shortcut to restart.")]
+    public Key restartKey = Key.F5;
+    [Tooltip("Ticked: the button / key asks 'Are you sure?' first, so it can't happen by accident.")]
+    public bool confirmRestart = true;
+    [Tooltip("Ticked: after a restart go straight to the crane claw (only once skipping is allowed, " +
+             "see 'Skip helicopter'). Unticked: the full intro plays again.")]
+    public bool restartSkipsHelicopter = false;
+
     [Header("Debug (just watch it)")]
     public Stage stage;
+    [Tooltip("Ticked: shows 'Autopilot: ...' at the bottom-left while in the helicopter. Use it in test builds, untick for release.")]
+    public bool showAutopilotStatus = false;
 
     Rigidbody subBody;
     bool subWasKinematic;
-    Vector3 craneLocalPos; 
+    Vector3 craneLocalPos;
     Quaternion craneLocalRot;
 
     [Tooltip("Seconds the 'Return to crane' button must be held, so it can't happen by accident.")]
@@ -120,6 +140,13 @@ public class GameFlowManager : MonoBehaviour
     Vector3 lastHeliPos;
     float heliSpeed;
 
+    // Survives the scene reload: tells the NEW GameFlowManager to start on the crane.
+    static bool startAtCrane;
+    bool restarting;       // true once a restart is running, so nothing else happens
+    GUIStyle smallButton, smallBox;   // created once, inside OnGUI (GUI.skin only exists there)
+    string restartLabel, skipLabel;   // built once: OnGUI runs several times per frame, building strings there makes garbage
+    bool askRestart;       // true while the 'Are you sure?' box is showing
+
     bool UsingAutopilot => useAutopilot && autopilot != null;
 
     // True when the player is allowed to skip right now (setting + first-play rule).
@@ -128,6 +155,8 @@ public class GameFlowManager : MonoBehaviour
 
     void Awake()
     {
+        if (startAtCrane) { skipHelicopter = true; startAtCrane = false; }   // set by RestartSimulation
+        Time.timeScale = 1f;
         // Set the sound stage before the audio manager starts, so no ocean sound leaks into the helicopter
         if (!oceanAudio) oceanAudio = FindFirstObjectByType<OceanAudioManager>();
         SetAudio(skipHelicopter ? OceanAudioManager.AudioMode.OnCrane : OceanAudioManager.AudioMode.Helicopter);
@@ -136,6 +165,32 @@ public class GameFlowManager : MonoBehaviour
         if (!sonar && subController) sonar = subController.GetComponent<SubmarineSonar>();
         if (!sonar && submarine) sonar = submarine.GetComponent<SubmarineSonar>();
         SetSonar(false);
+        SetSystemsRunning(false);   // battery / oxygen / hull do not count down on the helicopter or crane
+    }
+
+    void FindSystems()
+    {
+        if (!hullPanel) hullPanel = FindFirstObjectByType<HullIntegrityPanel>();
+        if (!powerPanel) powerPanel = FindFirstObjectByType<PowerPanel>();
+        if (!lifeSupportPanel) lifeSupportPanel = FindFirstObjectByType<LifeSupportPanel>();
+    }
+
+    // Freeze / start the battery, oxygen and hull simulations (frozen on the helicopter and the crane).
+    void SetSystemsRunning(bool on)
+    {
+        FindSystems();
+        if (hullPanel) hullPanel.SimPaused = !on;
+        if (powerPanel) powerPanel.SimPaused = !on;
+        if (lifeSupportPanel) lifeSupportPanel.SimPaused = !on;
+    }
+
+    // Hull repaired, battery charged, oxygen tanks full.
+    void ResetSystems()
+    {
+        FindSystems();
+        if (hullPanel) hullPanel.Repair();
+        if (powerPanel) powerPanel.Recharge();
+        if (lifeSupportPanel) lifeSupportPanel.Refill();
     }
 
     void SetAudio(OceanAudioManager.AudioMode mode)
@@ -152,16 +207,23 @@ public class GameFlowManager : MonoBehaviour
     void Start()
     {
         if (!heliCollision) heliCollision = heliFlight.GetComponent<HeliCollision>();
+        restartLabel = "Restart (" + restartKey + ")";
+        skipLabel = "Skip helicopter (" + skipKey + ")";
+        if (useAutopilot && !autopilot)
+            Debug.LogWarning("[GameFlowManager] 'Use Autopilot' is ticked but no HeliAutopilotApproach is assigned: the helicopter will be flown by hand.");
+        if (!skipHelicopter && !landingSpot)
+            Debug.LogWarning("[GameFlowManager] No Landing Spot assigned: the helicopter intro cannot detect the landing.");
         subBody = submarine.GetComponent<Rigidbody>();
         subWasKinematic = subBody.isKinematic;
 
         // Hang the submarine on the claw and turn off its driving
         submarine.SetParent(claw.transform, true);
-        craneLocalPos = submarine.localPosition; 
-        craneLocalRot = submarine.localRotation; 
+        craneLocalPos = submarine.localPosition;
+        craneLocalRot = submarine.localRotation;
         subBody.isKinematic = true;
         subController.enabled = false;
         SetSonar(false);   // again, in case something switched it back on after Awake
+        SetSystemsRunning(false);   // again, in case the panels were created after Awake
         // The Orientation Cube's own movement: found by itself if you left the list empty.
         if (subMovementScripts == null || subMovementScripts.Length == 0)
         {
@@ -202,6 +264,7 @@ public class GameFlowManager : MonoBehaviour
     void Update()
     {
         ApplyPlayerSize();   // so you can try different Player Sizes while playing
+        if (restarting) return;   // the scene is about to reload: ignore everything else
 
         // Landed: the autopilot says so, or the skids are just above the pad (the same check for both ways of flying,
         // so the intro also carries on if the deck stops the autopilot a little above its own touchdown point).
@@ -209,6 +272,13 @@ public class GameFlowManager : MonoBehaviour
             StartCoroutine(LandAndSwitchToSubmarine());
 
         var kb = Keyboard.current;
+        if (kb != null && kb[restartKey].wasPressedThisFrame)
+        {
+            // First press asks (if confirmation is on), a second press confirms.
+            if (!confirmRestart || askRestart) RestartSimulation();
+            else askRestart = true;
+        }
+        if (kb != null && askRestart && kb[Key.Escape].wasPressedThisFrame) askRestart = false;
         if (kb != null && kb[skipKey].wasPressedThisFrame) SkipToCrane();
         if (stage == Stage.FlyingHelicopter) CheckTakeOver(kb);
         // Release key comes from the controls list (R by default, rebindable in F10 like every other button).
@@ -354,13 +424,74 @@ public class GameFlowManager : MonoBehaviour
         Debug.Log("[GameFlowManager] Intro marked as not played yet: skipping is locked until it is played through once.");
     }
 
-    // The clickable button, in the desktop window only (not inside the VR headset).
+    // ================================================================== restart
+    // Reloads the scene: everything (helicopter, sub, claw, creatures, hull, audio, timers...) starts fresh,
+    // exactly like closing and reopening the app, but without leaving it.
+    public void RestartSimulation()
+    {
+        if (restarting) return;
+        restarting = true;
+        askRestart = false;
+        startAtCrane = restartSkipsHelicopter && SkipAvailable;
+        StopAllCoroutines();
+        StartCoroutine(RestartRoutine());
+    }
+
+    IEnumerator RestartRoutine()
+    {
+        Time.timeScale = 1f;                        // in case a pause menu ever freezes time
+        if (fader) yield return fader.FadeTo(1f);   // fade to black first
+        SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
+    }
+
+    // The clickable buttons, in the desktop window only (not inside the VR headset).
     void OnGUI()
     {
-        if (!showSkipButton || skipping || stage != Stage.FlyingHelicopter || !SkipAvailable) return;
+        if (restarting) return;
+        if (UnityEngine.XR.XRSettings.isDeviceActive) return;   // IMGUI is not seen in the headset: don't pay for it in VR
         float scale = Mathf.Max(1f, Screen.height / 1080f);
         GUI.matrix = Matrix4x4.Scale(new Vector3(scale, scale, 1f));
-        if (GUI.Button(new Rect(20, 20, 260, 40), "Skip helicopter (" + skipKey + ")")) SkipToCrane();
+        float right = Screen.width / scale;         // window width in GUI units
+
+        // Autopilot status (bottom left), for test builds
+        if (showAutopilotStatus && stage == Stage.FlyingHelicopter)
+        {
+            string st = !autopilot ? "MISSING (not assigned)" : !useAutopilot ? "OFF (you fly)" : autopilot.IsActive ? "FLYING" : "waiting to start";
+            GUI.Label(new Rect(20, Screen.height / scale - 40, 500, 30), "Autopilot: " + st);
+        }
+
+        // Skip helicopter (top left)
+        if (showSkipButton && !skipping && stage == Stage.FlyingHelicopter && SkipAvailable)
+            if (GUI.Button(new Rect(20, 20, 260, 40), skipLabel)) SkipToCrane();
+
+        // Progress while the 'Return to crane' button is held
+        if (resetHeld > 0.05f && (stage == Stage.Dropping || stage == Stage.Diving))
+            GUI.Box(new Rect(20, 70, 260, 30), "Returning to crane... " + Mathf.RoundToInt(100f * resetHeld / resetHoldSeconds) + "%");
+
+        // Restart: a small strip in the very top-right corner (y = 2), above the F10 Controls window, so it never
+        // covers that window's own buttons (Bindings / Input monitor / Return to crane / Close).
+        if (!showRestartButton) return;
+        if (smallButton == null)
+        {
+            smallButton = new GUIStyle(GUI.skin.button) { fontSize = 12 };
+            smallBox = new GUIStyle(GUI.skin.box) { fontSize = 12 };
+        }
+        GUI.color = new Color(1f, 1f, 1f, 0.8f);
+        if (!askRestart)
+        {
+            if (GUI.Button(new Rect(right - 154f, 2f, 150f, 22f), restartLabel, smallButton))
+            {
+                if (confirmRestart) askRestart = true; else RestartSimulation();
+            }
+        }
+        else
+        {
+            float x0 = right - 214f;
+            GUI.Box(new Rect(x0, 2f, 110f, 22f), "Restart game?", smallBox);
+            if (GUI.Button(new Rect(x0 + 112f, 2f, 48f, 22f), "Yes", smallButton)) RestartSimulation();
+            if (GUI.Button(new Rect(x0 + 162f, 2f, 48f, 22f), "No", smallButton)) askRestart = false;
+        }
+        GUI.color = Color.white;
     }
 
     // ================================================================== crane drop
@@ -392,6 +523,7 @@ public class GameFlowManager : MonoBehaviour
         subController.enabled = true;               // the normal submarine controls take over
         SetMovementScripts(true);                   // and the submarine's own movement scripts, if it has any
         SetSonar(true);                             // the sonar starts working now that you are diving
+        SetSystemsRunning(true);                    // battery, oxygen and hull start counting now
         stage = Stage.Diving;
     }
 
@@ -418,6 +550,7 @@ public class GameFlowManager : MonoBehaviour
         SetMovementScripts(false);
         subController.enabled = false;
         SetSonar(false);   // sonar off again while it hangs on the claw (switched back on by ReleaseSubmarine)
+        SetSystemsRunning(false);   // freeze battery / oxygen / hull again (started by ReleaseSubmarine)
         var loco = submarine.GetComponent<SubmarineLocomotion>();
         if (loco) loco.SlowTo(0f, float.MaxValue);   // brake to 0 m/s in one go
 
@@ -438,6 +571,7 @@ public class GameFlowManager : MonoBehaviour
         }
         var hull = FindFirstObjectByType<HullIntegrity>();
         if (hull) hull.Repair();                      // back to 100 %
+        ResetSystems();                               // hull panel repaired, battery charged, oxygen refilled
 
         // 6. Player in the sub seat, crane sounds back on, and R drops it again (see Update).
         SitIn(subSeat);

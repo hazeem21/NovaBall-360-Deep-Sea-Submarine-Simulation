@@ -20,8 +20,10 @@ public class HullIntegrityPanel : CockpitPanel
     public float warningBelow = 60f;
     public float criticalBelow = 30f;
 
+    /// <summary>True = the simulation is frozen (helicopter / crane). GameFlowManager sets it; false once the dive starts.</summary>
+    public bool SimPaused { get; set; }
     public float Integrity { get; set; } = 100f;
-    public void Repair() { Integrity = 100f; for (int i = 0; i < sections.Length; i++) sections[i] = 100f; }
+    public void Repair() { Integrity = 100f; for (int i = 0; i < sections.Length; i++) sections[i] = 100f; lastImpactTime = -999f; }
 
     protected override Source DataSource => Source.LiveAndSimulated;
 
@@ -52,6 +54,7 @@ public class HullIntegrityPanel : CockpitPanel
 
     void OnImpact(float speed, Vector3 localDir)
     {
+        if (SimPaused) return;   // no damage while in the helicopter / on the crane
         float dmg = Mathf.Max(0f, speed - safeImpactSpeed) * damagePerImpactSpeed;
         if (dmg <= 0f) return;
         // which section hit: the way the submarine was moving
@@ -85,7 +88,7 @@ public class HullIntegrityPanel : CockpitPanel
     {
         Hook();
         // pressure stress below the rated depth
-        if (T != null && T.maxOperatingDepth > 0f && T.Depth > T.maxOperatingDepth)
+        if (!SimPaused && T != null && T.maxOperatingDepth > 0f && T.Depth > T.maxOperatingDepth)
         {
             float over = (T.Depth / T.maxOperatingDepth - 1f) * 100f;
             float dmg = over * overDepthDamage * refreshInterval;

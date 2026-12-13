@@ -33,6 +33,8 @@ public class PowerPanel : CockpitPanel
     public float lowBattery = 20f;
     public float criticalBattery = 8f;
 
+    /// <summary>True = the simulation is frozen (helicopter / crane). GameFlowManager sets it; false once the dive starts.</summary>
+    public bool SimPaused { get; set; }
     public float Battery { get; set; }
     public float DrawKW { get; private set; }
     public void Recharge() => Battery = 100f;
@@ -79,7 +81,7 @@ public class PowerPanel : CockpitPanel
         float bright = T != null ? Mathf.Max(0.3f, T.Brightness) : 1f;
         DrawKW = alive ? hotelLoad + lifeSupportLoad + (head ? headlightsLoad * bright : 0f) + (flood ? floodlightsLoad * bright : 0f)
                          + prop + (pinging ? sonarPingLoad : 0f) : 0f;
-        Battery = Mathf.Max(0f, Battery - DrawKW * (refreshInterval * simulationSpeed / 3600f) / Mathf.Max(0.1f, capacityKWh) * 100f);
+        if (!SimPaused) Battery = Mathf.Max(0f, Battery - DrawKW * (refreshInterval * simulationSpeed / 3600f) / Mathf.Max(0.1f, capacityKWh) * 100f);
 
         Color c = LowIsBad(Battery, lowBattery, criticalBattery);
         CockpitUI.SetRing(ring, Battery / 100f, c);

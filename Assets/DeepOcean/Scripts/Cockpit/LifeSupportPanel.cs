@@ -25,6 +25,9 @@ public class LifeSupportPanel : CockpitPanel
     [Tooltip("Critical below this oxygen (%).")]
     public float criticalOxygen = 10f;
 
+    /// <summary>True = the simulation is frozen (helicopter / crane). GameFlowManager sets it; false once the dive starts.</summary>
+    public bool SimPaused { get; set; }
+
     /// <summary>Remaining oxygen, 0-100 %.</summary>
     public float Oxygen { get; set; }
     public void Refill() => Oxygen = 100f;
@@ -62,7 +65,7 @@ public class LifeSupportPanel : CockpitPanel
         use = 0.35f * crew * (1f + activity * 0.8f);
         // full tanks = enduranceHours at rest
         float fullLitres = 0.35f * crew * 60f * enduranceHours;
-        Oxygen = Mathf.Max(0f, Oxygen - use * (refreshInterval * simulationSpeed / 60f) / fullLitres * 100f);
+        if (!SimPaused) Oxygen = Mathf.Max(0f, Oxygen - use * (refreshInterval * simulationSpeed / 60f) / fullLitres * 100f);
 
         Color c = LowIsBad(Oxygen, lowOxygen, criticalOxygen);
         CockpitUI.SetRing(ring, Oxygen / 100f, c);
